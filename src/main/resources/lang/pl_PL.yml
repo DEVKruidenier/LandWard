@@ -108,6 +108,7 @@ gui:
   hint-build: "Stawianie i niszczenie bloków"
   hint-containers: "Otwieranie skrzyń i innych pojemników"
   hint-doors: "Otwieranie drzwi i klap"
+  hint-doors-and-gates: "Otwieranie drzwi, klap i furtek"
   hint-interactions: "Używanie tabliczek, przycisków i dźwigni"
   hint-entities-animals: "Karmienie, rozmnażanie i wiązanie zwierząt"
   hint-entities-objects: "Używanie łodzi, wagoników i stojaków na zbroję"

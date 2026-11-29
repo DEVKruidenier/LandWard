@@ -108,6 +108,7 @@ gui:
   hint-build: "วางและทำลายบล็อก"
   hint-containers: "เปิดหีบและภาชนะอื่นๆ"
   hint-doors: "เปิดประตูและประตูกับดัก"
+  hint-doors-and-gates: "เปิดประตู ประตูกับดัก และประตูรั้ว"
   hint-interactions: "ใช้ป้าย กระดุม และคันโยก"
   hint-entities-animals: "ให้อาหาร ผสมพันธุ์ และจูงสัตว์"
   hint-entities-objects: "ใช้เรือ รถลาก และแท่นเกราะ"

@@ -108,6 +108,7 @@ gui:
   hint-build: "Blok yerleştirme ve kırma"
   hint-containers: "Sandıkları ve diğer depoları açma"
   hint-doors: "Kapıları ve tuzak kapılarını açma"
+  hint-doors-and-gates: "Kapıları, tuzak kapılarını ve çit kapılarını açma"
   hint-interactions: "Tabela, düğme ve kol kullanma"
   hint-entities-animals: "Hayvanları besleme, üretme ve bağlama"
   hint-entities-objects: "Tekne, vagon ve zırh askısı kullanma"

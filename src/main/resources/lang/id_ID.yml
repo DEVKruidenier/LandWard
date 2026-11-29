@@ -108,6 +108,7 @@ gui:
   hint-build: "Tempatkan dan hancurkan balok"
   hint-containers: "Buka peti dan wadah lainnya"
   hint-doors: "Pintu terbuka dan pintu jebakan"
+  hint-doors-and-gates: "Buka pintu, pintu jebakan, dan gerbang pagar"
   hint-interactions: "Gunakan tanda, tombol dan tuas"
   hint-entities-animals: "Memberi makan, membiakkan, dan mengikat hewan"
   hint-entities-objects: "Gunakan perahu, kereta ranjau, dan dudukan baju besi"

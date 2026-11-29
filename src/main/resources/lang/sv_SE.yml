@@ -108,6 +108,7 @@ gui:
   hint-build: "Placera och bryt block"
   hint-containers: "Öppna kistor och andra behållare"
   hint-doors: "Öppna dörrar och luckor"
+  hint-doors-and-gates: "Öppna dörrar, falluckor och grindar"
   hint-interactions: "Använd skyltar, knappar och spakar"
   hint-entities-animals: "Utfodra, föda upp och koppla djur"
   hint-entities-objects: "Använd båtar, minvagnar och rustningsställ"

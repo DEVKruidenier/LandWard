@@ -108,6 +108,7 @@ gui:
   hint-build: "Settu og brjóta blokkir"
   hint-containers: "Opnar kistur og önnur ílát"
   hint-doors: "Opnar hurðir og gildruhurðir"
+  hint-doors-and-gates: "Opna hurðir, hlera og girðingarhlið"
   hint-interactions: "Notaðu skilti, hnappa og stangir"
   hint-entities-animals: "Fæða, rækta og taka dýr í taum"
   hint-entities-objects: "Notaðu báta, jarðsprengjur og brynjustanda"

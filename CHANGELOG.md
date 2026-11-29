@@ -2,6 +2,12 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.0.6.1] - Unreleased
+
+- Check ordinary container rights before personal access when opening or using a block inventory, including both halves of a double chest.
+- Use the same land-door rule for doors, trapdoors and fence gates. Honor external interaction denials for protected doors, including linked lever use.
+- Explain in the sharing menu that land permissions still apply.
+
 ## [1.0.6.0] - 2026-11-25
 
 ### Added and improved

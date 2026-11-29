@@ -114,6 +114,7 @@ public final class LandWardPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(playerSnapshots, this);
         getServer().getOnlinePlayers().forEach(player -> scheduler.player(player, () -> playerSnapshots.capture(player)));
 
+        this.adminBypasses = new AdminBypassService();
         try {
             this.storage = createStorage(getConfig().getString("storage.type", "sqlite"));
             storage.initialize();
@@ -142,7 +143,6 @@ public final class LandWardPlugin extends JavaPlugin {
         this.squaremapIntegration = new SquaremapIntegration(this, landManager);
         this.pl3xMapIntegration = new Pl3xMapIntegration(this, landManager);
         this.combatTags = new CombatTagService(this);
-        this.adminBypasses = new AdminBypassService();
         blueMapIntegration.registerReadinessListener();
         blueMapIntegration.sync();
         squaremapIntegration.sync();

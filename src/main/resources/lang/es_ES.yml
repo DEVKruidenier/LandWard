@@ -108,6 +108,7 @@ gui:
   hint-build: "Colocar y romper bloques"
   hint-containers: "Abrir cofres y otros contenedores"
   hint-doors: "Abrir puertas y trampillas"
+  hint-doors-and-gates: "Abrir puertas, trampillas y vallas con puerta"
   hint-interactions: "Usar carteles, botones y palancas"
   hint-entities-animals: "Alimentar, criar y atar animales"
   hint-entities-objects: "Usar barcos, vagonetas y soportes de armadura"

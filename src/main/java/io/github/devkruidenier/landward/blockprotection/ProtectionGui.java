@@ -358,6 +358,8 @@ public final class ProtectionGui implements Listener {
               member,
               text(p, lock.shared().contains(member) ? "granted" : "denied-access")
                   + "\n"
+                  + text(p, "shared-hint")
+                  + "\n"
                   + text(p, "toggle-hint")));
       h.actions.put(
           slot,

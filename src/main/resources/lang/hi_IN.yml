@@ -108,6 +108,7 @@ gui:
   hint-build: "ब्लॉक रखें और तोड़ें"
   hint-containers: "खुली संदूकियाँ और अन्य कंटेनर"
   hint-doors: "खुले दरवाजे और जाल"
+  hint-doors-and-gates: "दरवाज़े, ट्रैपडोर और बाड़ के गेट खोलें"
   hint-interactions: "संकेत, बटन और लीवर का उपयोग करें"
   hint-entities-animals: "जानवरों को चारा, प्रजनन और पट्टे से बांधना"
   hint-entities-objects: "नावों, माइनकार्टों और कवच स्टैंडों का उपयोग करें"

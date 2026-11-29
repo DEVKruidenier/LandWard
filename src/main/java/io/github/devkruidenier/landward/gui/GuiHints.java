@@ -17,7 +17,7 @@ final class GuiHints {
             case "IRON_SWORD" -> List.of(safeZone ? "pvp-public" : "pvp-members", "world-pvp");
             case "IRON_PICKAXE" -> List.of("build");
             case "CHEST" -> List.of("containers");
-            case "OAK_DOOR" -> List.of("doors");
+            case "OAK_DOOR" -> List.of("doors-and-gates");
             case "OAK_SIGN" -> List.of("interactions");
             case "LEAD" -> List.of("entities-animals", "entities-objects", "entities-items", "other-rules");
             case "BEEF" -> List.of("passive-kills");

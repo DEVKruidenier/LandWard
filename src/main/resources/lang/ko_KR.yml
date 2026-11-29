@@ -108,6 +108,7 @@ gui:
   hint-build: "블록 설치 및 파괴"
   hint-containers: "상자 및 다른 보관함 열기"
   hint-doors: "문과 다락문 열기"
+  hint-doors-and-gates: "문, 다락문 및 울타리 문 열기"
   hint-interactions: "표지판, 버튼 및 레버 사용"
   hint-entities-animals: "동물 먹이 주기, 번식 및 끈 사용"
   hint-entities-objects: "보트, 광산 수레 및 갑옷 거치대 사용"
