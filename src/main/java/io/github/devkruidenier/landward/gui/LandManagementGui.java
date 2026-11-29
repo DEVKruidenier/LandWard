@@ -25,6 +25,7 @@ import java.util.UUID;
 
 /** In-game member management: select members, toggle rights and remove them. */
 public final class LandManagementGui {
+    static final int MAIN_MEMBER_LANDS_SLOT = 9;
     private static final int LARGE_SIZE = 54;
     private static final int COMPACT_SIZE = 27;
     private final LandWardPlugin plugin;
@@ -48,6 +49,7 @@ public final class LandManagementGui {
                 message(player, "gui.management-owner", Map.of("name", player.getName()))
         )));
         inventory.setItem(11, item(Material.FILLED_MAP, message(player, "gui.management-chunk-map"), NamedTextColor.AQUA, List.of(message(player, "gui.management-open-map"))));
+        addMemberLandsEntry(player, inventory, MAIN_MEMBER_LANDS_SLOT);
         inventory.setItem(16, item(Material.ENDER_EYE, message(player, "warps.title"), NamedTextColor.AQUA, List.of(message(player, "warps.open-hint"))));
         inventory.setItem(13, item(Material.ENDER_PEARL, message(player, "gui.management-teleport"), NamedTextColor.AQUA, List.of(message(player, "gui.management-teleport-hint"))));
         inventory.setItem(15, item(Material.COMPARATOR, message(player, "gui.management-settings"), NamedTextColor.YELLOW, List.of(message(player, "gui.management-settings-hint"))));
@@ -75,7 +77,13 @@ public final class LandManagementGui {
         GuiLayout.open(player, inventory, plugin);
     }
 
-    void openMemberLands(Player player, List<Land> lands) {
+    void openMemberships(Player player) {
+        List<Land> memberLands = landManager.memberLands(player.getUniqueId());
+        if (memberLands.size() == 1) openMemberMain(player, memberLands.getFirst());
+        else if (!memberLands.isEmpty()) openMemberLands(player, memberLands);
+    }
+
+    private void openMemberLands(Player player, List<Land> lands) {
         LandManagementHolder holder = holder(LandManagementHolder.Screen.MEMBER_LANDS, null, message(player, "gui.management-members"), LARGE_SIZE);
         Inventory inventory = holder.getInventory();
         GuiLayout.Entries entries = new GuiLayout.Entries();
@@ -167,12 +175,14 @@ public final class LandManagementGui {
                 message(player, "gui.welcome-create-details")
         )));
         inventory.setItem(22, item(Material.FILLED_MAP, message(player, "gui.management-chunk-map"), NamedTextColor.AQUA, List.of(message(player, "gui.management-open-map"))));
-        List<Land> memberLands = landManager.memberLands(player.getUniqueId());
-        if (!memberLands.isEmpty()) {
-            inventory.setItem(15, item(Material.WRITABLE_BOOK, message(player, "gui.member-lands"), NamedTextColor.GOLD,
-                    List.of(message(player, "gui.member-lands-hint"))));
-        }
+        addMemberLandsEntry(player, inventory, 15);
         GuiLayout.open(player, inventory, plugin);
+    }
+
+    private void addMemberLandsEntry(Player player, Inventory inventory, int slot) {
+        if (landManager.memberLands(player.getUniqueId()).isEmpty()) return;
+        inventory.setItem(slot, item(Material.WRITABLE_BOOK, message(player, "gui.member-lands"),
+                NamedTextColor.GOLD, List.of(message(player, "gui.member-lands-hint"))));
     }
 
     public void openMembers(Player player) {
