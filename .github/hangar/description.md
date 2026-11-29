@@ -8,49 +8,23 @@ LandWard is a GUI-first chunk-claim plugin for Paper, Purpur, Bukkit, Folia and 
 For the complete feature list, commands and configuration guidance, visit the
 [LandWard Wiki](https://github.com/DEVKruidenier/LandWard/wiki).
 
+## Highlights
+
+- Visual chunk map centred on the player's current chunk.
+- Player lands with member management and configurable member rights.
+- Dedicated administrator tools for player-claim moderation and Safe Zones.
+- Optional SQLite or MySQL/MariaDB storage with live migration tools.
+- Optional Vault economy, WorldGuard, BlueMap, Squaremap, Pl3xMap, Plan,
+  PlaceholderAPI, bStats and combat-tagger integrations.
+- Localized player-facing messages and configurable protection behaviour.
+
 ## Claiming land
 
-**Create a land** — open `/claim`, choose **Create land**, and enter the land name
-in the native Minecraft anvil interface.
-
-![Opening the land menu after creating a land](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-main-menu.gif)
-
-**Claim map** — open the visual map centred on your current chunk, then click an
-available neighbouring chunk to protect it.
-
-![Using the LandWard claim map](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-chunk-map.gif)
-
-**Player claim settings** — configure the land-wide protection defaults and
-member permissions from the in-game settings menu.
-
-![Player claim settings](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-access-members.gif)
+Run `/claim`, choose **Create land**, and enter a name. Open the visual **Claim map** and click an available neighbouring chunk to protect it. Use the arrows under the map to browse nearby chunks without moving your character.
 
 ## Land settings and warps
 
 Land owners can configure member rights and rules for fire spread, fall damage and explosions. Administrators can set separate rules for Safe Zones through `/claimadmin`. Use **Warps** in the land menu to save named destinations that owners and members can use. See [Protection settings and named warps](https://github.com/DEVKruidenier/LandWard/wiki/Protection-and-Warps).
-
-## Claim administration
-
-**Administration menu** — open ClaimAdmin to review player lands, manage Safe
-Zones and configure active worlds.
-
-![ClaimAdmin menu](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-admin-main-menu.gif)
-
-**Player claim administration** — select a player's land, inspect its claim map,
-add or remove individual chunks, or remove the complete land after confirmation.
-
-![Player claim administration](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-admin-player-claim.gif)
-
-**Safe Zone settings** — configure building, entities, containers, doors,
-interactions, mobs and PvP for server-owned areas, with individual member rights.
-World and WorldGuard PvP restrictions remain authoritative.
-
-![Safe Zone settings](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-admin-settings.gif)
-
-**Active worlds** — enable or disable LandWard per world without changing the
-server's other worlds.
-
-![Active world settings](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-active-worlds.gif)
 
 ## Personal Block Protection
 
@@ -70,18 +44,6 @@ block-protection:
 ```
 
 See the [Block Protection guide](https://github.com/DEVKruidenier/LandWard/wiki/Block-Protection) and [FAQ & Troubleshooting](https://github.com/DEVKruidenier/LandWard/wiki/FAQ-and-Troubleshooting).
-
-**Start protecting a block** — select **Protect Block** and follow the prompt to right-click an eligible block.
-
-![Starting block selection from the land menu](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-protect-block-selection.gif)
-
-**Find your protected doors and chests** — open **My Protected Blocks** and choose a lock to manage.
-
-![Reviewing locked doors, a copper chest and a shulker box](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-my-protected-blocks.gif)
-
-**Manage chest access** — open the chest's lock settings to review its access, share it with land members or remove the lock.
-
-![Reviewing access and sharing controls for a protected chest](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-block-protection-settings.gif)
 
 ## Server requirements
 
@@ -112,3 +74,59 @@ See [Languages and locale codes](https://github.com/DEVKruidenier/LandWard/wiki/
 - **play.martialcraft.nl**
 - Want your server listed here? Join **play.martialcraft.nl** and use
   `/mail send Kruidenier <yourServerIP>`.
+
+## See it in action
+
+### Land claims and player settings
+
+**Create a land** — open `/claim`, choose **Create land**, and enter the land name
+in the native Minecraft anvil interface.
+
+![Opening the land menu after creating a land](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-main-menu.gif)
+
+**Claim map** — open the visual map centred on your current chunk, then click an
+available neighbouring chunk to protect it.
+
+![Using the LandWard claim map](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-chunk-map.gif)
+
+**Player claim settings** — configure the land-wide protection defaults and
+member permissions from the in-game settings menu.
+
+![Player claim settings](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-access-members.gif)
+
+### Claim administration
+
+**Administration menu** — open ClaimAdmin to review player lands, manage Safe
+Zones and configure active worlds.
+
+![ClaimAdmin menu](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-admin-main-menu.gif)
+
+**Player claim administration** — select a player's land, inspect its claim map,
+add or remove individual chunks, or remove the complete land after confirmation.
+
+![Player claim administration](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-admin-player-claim.gif)
+
+**Safe Zone settings** — configure building, entities, containers, doors,
+interactions, mobs and PvP for server-owned areas, with individual member rights.
+World and WorldGuard PvP restrictions remain authoritative.
+
+![Safe Zone settings](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-admin-settings.gif)
+
+**Active worlds** — enable or disable LandWard per world without changing the
+server's other worlds.
+
+![Active world settings](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-active-worlds.gif)
+
+### Personal Block Protection
+
+**Start protecting a block** — select **Protect Block** and follow the prompt to right-click an eligible block.
+
+![Starting block selection from the land menu](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-protect-block-selection.gif)
+
+**Find your protected doors and chests** — open **My Protected Blocks** and choose a lock to manage.
+
+![Reviewing locked doors, a copper chest and a shulker box](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-my-protected-blocks.gif)
+
+**Manage chest access** — open the chest's lock settings to review its access, share it with land members or remove the lock.
+
+![Reviewing access and sharing controls for a protected chest](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/gui-showcase/1.0.6.0-beta9/landward-block-protection-settings.gif)
