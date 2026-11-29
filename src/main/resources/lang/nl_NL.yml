@@ -108,6 +108,7 @@ gui:
   hint-build: "Blokken plaatsen en breken"
   hint-containers: "Kisten en andere containers openen"
   hint-doors: "Deuren en valluiken openen"
+  hint-doors-and-gates: "Deuren, valluiken en hekpoorten openen"
   hint-interactions: "Borden, knoppen en hendels gebruiken"
   hint-entities-animals: "Dieren voeren, fokken en aanlijnen"
   hint-entities-objects: "Boten, minecarts en armorstands gebruiken"

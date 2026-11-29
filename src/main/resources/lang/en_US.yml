@@ -108,6 +108,7 @@ gui:
   hint-build: "Place and break blocks"
   hint-containers: "Open chests and other containers"
   hint-doors: "Open doors and trapdoors"
+  hint-doors-and-gates: "Open doors, trapdoors and fence gates"
   hint-interactions: "Use signs, buttons and levers"
   hint-entities-animals: "Feed, breed and leash animals"
   hint-entities-objects: "Use boats, minecarts and armor stands"

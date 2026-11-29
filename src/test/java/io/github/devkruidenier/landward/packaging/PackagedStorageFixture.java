@@ -44,6 +44,7 @@ public final class PackagedStorageFixture {
             sqlite.initialize();
             sqlite.importSnapshotAtomically(expected);
             equal(expected, sqlite.load());
+            verifyPermissionPersistence(sqlite);
             sqlite.updateLandName(expected.lands().getFirst().id(), "Rotterdam");
             check(sqlite.load().lands().stream().anyMatch(land -> land.name().equals("Rotterdam")), "Rename failed");
             expected = sqlite.load();
@@ -153,6 +154,7 @@ public final class PackagedStorageFixture {
             StorageMigrationService migration = new StorageMigrationService(directory.resolve("backups"));
             migration.migrate(source, mysql);
             equal(expected, mysql.load());
+            verifyPermissionPersistence(mysql);
             // Retry a completed import without clearing or rewriting the target.
             migration.migrate(source, mysql);
             equal(expected, mysql.load());
@@ -180,6 +182,29 @@ public final class PackagedStorageFixture {
             check(mysql.load().lands().isEmpty(), "Integration cleanup failed");
         }
         System.out.println("PASS packaged MySQL/MariaDB: pooling, schema, UTF-8, SQLite -> MySQL -> SQLite migration");
+    }
+
+    private static void verifyPermissionPersistence(io.github.devkruidenier.landward.storage.LandStorage storage)
+            throws Exception {
+        var original = storage.load();
+        var manager = new io.github.devkruidenier.landward.claim.LandManager(storage);
+        manager.load();
+        var lock = original.protections().getFirst();
+        var land = manager.land(lock.landId()).orElseThrow();
+        var sharedMember = lock.shared().iterator().next();
+        boolean configured = manager.permissions(sharedMember, land.id()).containers();
+        for (boolean allowed : new boolean[] { true, false, configured }) {
+            manager.updateMemberPermission(land.ownerId(), sharedMember,
+                    MemberPermissions.Permission.CONTAINERS, allowed);
+            var reloaded = new io.github.devkruidenier.landward.claim.LandManager(storage);
+            reloaded.load();
+            check(reloaded.permissions(sharedMember, land.id()).containers() == allowed,
+                    "Container permission change did not persist");
+            check(lock.equals(reloaded.personalProtections().get(lock.id())),
+                    "Container permission change modified the persisted lock or sharing");
+        }
+        equal(original, storage.load());
+        System.out.println("PASS " + storage.type() + ": container revocation and restoration preserve stored locks and sharing");
     }
 
     private static StorageSnapshot snapshot() {

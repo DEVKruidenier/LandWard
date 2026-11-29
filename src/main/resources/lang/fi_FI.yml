@@ -108,6 +108,7 @@ gui:
   hint-build: "Aseta ja riko lohkot"
   hint-containers: "Avaa arkut ja muut säiliöt"
   hint-doors: "Avoimet ovet ja sulkuovet"
+  hint-doors-and-gates: "Avaa ovet, luukut ja aidanportit"
   hint-interactions: "Käytä kylttejä, painikkeita ja vipuja"
   hint-entities-animals: "Ruoki, kasvata ja taluta eläimiä"
   hint-entities-objects: "Käytä veneitä, miinakärryjä ja panssaritelineitä"

@@ -108,6 +108,7 @@ gui:
   hint-build: "Umístěte a rozbijte bloky"
   hint-containers: "Otevřené truhly a jiné nádoby"
   hint-doors: "Otevřené dveře a padací dveře"
+  hint-doors-and-gates: "Otevírat dveře, poklopy a branky"
   hint-interactions: "Používejte značky, tlačítka a páky"
   hint-entities-animals: "Krmte, chovejte a vodte zvířata"
   hint-entities-objects: "Používejte čluny, minové vozíky a stojany na brnění"

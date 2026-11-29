@@ -34,11 +34,7 @@ public final class LandManagementListener implements Listener {
         if (holder.screen() == LandManagementHolder.Screen.WELCOME) {
             if (slot == 13) renameListener.beginCreate(player);
             else if (slot == 22) new LandMapGui(plugin, landManager).open(player);
-            else if (slot == 15) {
-                var memberLands = landManager.memberLands(player.getUniqueId());
-                if (memberLands.size() == 1) gui.openMemberMain(player, memberLands.getFirst());
-                else if (!memberLands.isEmpty()) gui.openMemberLands(player, memberLands);
-            }
+            else if (slot == 15) gui.openMemberships(player);
             return;
         }
         if (holder.screen() == LandManagementHolder.Screen.MEMBER_MAIN) {
@@ -57,6 +53,7 @@ public final class LandManagementListener implements Listener {
         if (holder.screen() == LandManagementHolder.Screen.MAIN) {
             if (slot==14) { landManager.ownedBy(player.getUniqueId()).ifPresent(l->plugin.blockProtectionGui().main(player,l.id())); return; }
             if (slot == 11) new LandMapGui(plugin, landManager).open(player);
+            else if (slot == LandManagementGui.MAIN_MEMBER_LANDS_SLOT) gui.openMemberships(player);
             else if (slot == 13) {
                 player.closeInventory();
                 if (!gui.teleportToOwnedLand(player)) player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "admin.claim-no-teleport"));

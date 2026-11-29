@@ -6,13 +6,12 @@ import java.util.UUID;
 
 /** Member interaction switches never revoke the player-land owner's access. */
 final class PlayerClaimInteractionAccess {
-    enum Target { BUILD, CONTAINER, DOOR, CONTROL }
-
     private PlayerClaimInteractionAccess() {}
 
-    static boolean allowed(UUID player, Land land, MemberPermissions permissions, Target target) {
+    static boolean allowed(UUID player, Land land, MemberPermissions permissions, boolean member,
+                           ClaimBlockAccess.Target target) {
         if (land.ownerId().equals(player)) return true;
-        if (permissions.equals(MemberPermissions.NONE)) return false;
+        if (!member) return false;
         return switch (target) {
             case BUILD -> permissions.build();
             case CONTAINER -> permissions.containers();

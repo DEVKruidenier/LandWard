@@ -316,6 +316,10 @@ class PersonalProtectionTest {
     assertEquals(1, db.load().protections().size());
     assertEquals(Set.of(), db.load().protections().getFirst().shared());
     assertTrue(db.load().placements().stream().noneMatch(p -> p.owner().equals(member)));
+    lands.addMember(owner, member);
+    lands.load();
+    assertNull(lands.personalProtections().get(mine.id()));
+    assertFalse(lands.personalAccess(member, lands.personalProtections().get(other.id()), false, false));
   }
 
   @Test

@@ -108,6 +108,7 @@ gui:
   hint-build: "ブロックの設置と破壊"
   hint-containers: "チェストなどの収納を開く"
   hint-doors: "ドアとトラップドアを開く"
+  hint-doors-and-gates: "ドア、トラップドア、フェンスゲートを開く"
   hint-interactions: "看板、ボタン、レバーを使う"
   hint-entities-animals: "動物の餌やり、繁殖、リードの使用"
   hint-entities-objects: "ボート、トロッコ、防具立てを使う"

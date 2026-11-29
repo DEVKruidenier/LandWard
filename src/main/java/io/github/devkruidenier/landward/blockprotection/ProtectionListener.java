@@ -2,6 +2,8 @@ package io.github.devkruidenier.landward.blockprotection;
 
 import io.github.devkruidenier.landward.LandWardPlugin;
 import io.github.devkruidenier.landward.claim.LandManager;
+import io.github.devkruidenier.landward.integration.VanillaSpawnProtectionIntegration;
+import io.github.devkruidenier.landward.protection.ClaimBlockAccess;
 import java.util.*;
 import org.bukkit.*;
 import org.bukkit.block.*;
@@ -20,6 +22,7 @@ public final class ProtectionListener implements Listener {
   private final LandWardPlugin plugin;
   private final LandManager lands;
   private final ProtectionService service;
+  private final ClaimBlockAccess blockAccess;
   private final Map<BlockKey, DoorBreak> doorBreaks =
       new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -29,6 +32,7 @@ public final class ProtectionListener implements Listener {
     this.plugin = plugin;
     this.lands = lands;
     this.service = service;
+    this.blockAccess = new ClaimBlockAccess(plugin, lands);
   }
 
   private boolean mechanical(Block b) {
@@ -39,16 +43,18 @@ public final class ProtectionListener implements Listener {
         && ProtectionBlocks.part(b).unit().stream().anyMatch(service::mechanical);
   }
 
-  private boolean inventoryDenied(Player player, BlockKey key) {
-    var lock = lands.personalProtections().at(key);
-    return service.denied(player, key)
-        || service.enabled()
-            && (lock != null || service.automation(key).owner() != null)
-            && !plugin.adminBypasses().isEnabled(player.getUniqueId())
-            && !lands
-                .landAt(key.chunk())
-                .map(l -> lands.permissions(player.getUniqueId(), l.id()).containers())
-                .orElse(true);
+  private boolean inventoryDenied(Player player, Inventory inventory, boolean notify) {
+    var positions = keys(inventory);
+    for (var position : positions) {
+      var land = blockAccess.denied(player, position.chunk(), ClaimBlockAccess.Target.CONTAINER);
+      if (land != null) {
+        if (notify) blockAccess.tellDenied(player, land);
+        return true;
+      }
+    }
+    if (positions.stream().noneMatch(position -> service.denied(player, position))) return false;
+    if (notify) service.tell(player, "locked");
+    return true;
   }
 
   private boolean denied(Player p, Block b) {
@@ -58,7 +64,7 @@ public final class ProtectionListener implements Listener {
         && ProtectionBlocks.part(b).unit().stream().anyMatch(k -> service.denied(p, k));
   }
 
-  @EventHandler(priority = EventPriority.HIGHEST)
+  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void interact(PlayerInteractEvent e) {
     if (e.getClickedBlock() != null && denied(e.getPlayer(), e.getClickedBlock())) {
       e.setCancelled(true);
@@ -66,8 +72,8 @@ public final class ProtectionListener implements Listener {
     }
   }
 
-  /** Update a protected door as one operation on its owning region. */
-  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+  /** Reconcile a vanilla door use after all event listeners had a chance to deny it. */
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void protectedDoor(PlayerInteractEvent e) {
     var clicked = e.getClickedBlock();
     if (e.getHand() != EquipmentSlot.HAND
@@ -86,11 +92,20 @@ public final class ProtectionListener implements Listener {
         && (e.hasItem() || !player.getInventory().getItemInOffHand().getType().isAir())
         && e.useInteractedBlock() != Event.Result.ALLOW) return;
 
-    if (!canUseDoor(player, lock)) return;
-    if (setDoor(clicked, door, lock, !door.isOpen(), player)) {
-      e.setUseInteractedBlock(Event.Result.DENY);
-      e.setUseItemInHand(Event.Result.DENY);
-    }
+    if (!canUseDoor(player, lock)
+        || !(doorPartner(clicked, door).getBlockData() instanceof Door beforePartner)
+        || door.isOpen() != beforePartner.isOpen()) return;
+    plugin.scheduler().player(player, () -> {
+      if (e.isCancelled() || !service.enabled() || !plugin.scheduler().ownsBlock(clicked)
+          || !lock.equals(lands.personalProtections().at(key)) || !canUseDoor(player, lock)
+          || !(clicked.getBlockData() instanceof Door current)
+          || !lock.material().equals(clicked.getType().name())) return;
+      var partner = doorPartner(clicked, current);
+      if (!(partner.getBlockData() instanceof Door other)) return;
+      if (current.isOpen() != other.isOpen()) {
+        setDoor(clicked, current, lock, !door.isOpen(), player, false);
+      }
+    });
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -138,7 +153,15 @@ public final class ProtectionListener implements Listener {
                     && canUseDoor(player, doorLock)
                     && target.getBlockData() instanceof Door door
                     && doorLock.material().equals(target.getType().name())) {
-                  setDoor(target, door, doorLock, current.isPowered(), player);
+                  if (door.isOpen() != current.isPowered()
+                      && externalDoorUseAllowed(player, target)
+                      && lock.equals(lands.personalProtections().at(key))
+                      && doorLock.equals(lands.personalProtections().at(ProtectionBlocks.key(target)))
+                      && target.getType().name().equals(doorLock.material())
+                      && canUseDoor(player, doorLock)
+                      && target.getBlockData() instanceof Door fresh) {
+                    setDoor(target, fresh, doorLock, current.isPowered(), player, true);
+                  }
                 }
               }
             });
@@ -162,20 +185,28 @@ public final class ProtectionListener implements Listener {
   }
 
   private boolean canUseDoor(Player player, BlockProtection lock) {
-    if (lock.blocks().stream().anyMatch(b -> service.denied(player, b))) return false;
-    var land = lands.landAt(lock.blocks().getFirst().chunk()).orElse(null);
-    return land != null
-        && land.id().equals(lock.landId())
-        && (plugin.adminBypasses().isEnabled(player.getUniqueId())
-            || land.ownerId().equals(player.getUniqueId())
-            || lands.personalMember(land.id(), player.getUniqueId())
-                && land.protectionSettings().doors());
+    var location = lock.blocks().getFirst();
+    var land = lands.landAt(location.chunk()).orElse(null);
+    return land != null && land.id().equals(lock.landId())
+        && blockAccess.allowed(player, land, ClaimBlockAccess.Target.DOOR)
+        && lock.blocks().stream().noneMatch(b -> service.denied(player, b));
+  }
+
+  private boolean externalDoorUseAllowed(Player player, Block target) {
+    if (VanillaSpawnProtectionIntegration.blocksInteraction(player, target.getLocation())) return false;
+    var interaction = new PlayerInteractEvent(
+        player, Action.RIGHT_CLICK_BLOCK, null, target, BlockFace.UP, EquipmentSlot.HAND);
+    Bukkit.getPluginManager().callEvent(interaction);
+    return !interaction.isCancelled();
+  }
+
+  private static Block doorPartner(Block clicked, Door door) {
+    return clicked.getRelative(door.getHalf() == Bisected.Half.TOP ? BlockFace.DOWN : BlockFace.UP);
   }
 
   private boolean setDoor(
-      Block clicked, Door door, BlockProtection lock, boolean open, Player player) {
-    var partner =
-        clicked.getRelative(door.getHalf() == Bisected.Half.TOP ? BlockFace.DOWN : BlockFace.UP);
+      Block clicked, Door door, BlockProtection lock, boolean open, Player player, boolean effects) {
+    var partner = doorPartner(clicked, door);
     if (!lock.blocks().contains(ProtectionBlocks.key(partner))
         || partner.getType() != clicked.getType()
         || !(partner.getBlockData() instanceof Door otherHalf)
@@ -189,6 +220,7 @@ public final class ProtectionListener implements Listener {
     otherHalf.setPowered(false);
     clicked.setBlockData(door, false);
     partner.setBlockData(otherHalf, false);
+    if (!effects) return true;
     var world = clicked.getWorld();
     var location = clicked.getLocation().add(.5, .5, .5);
     world.playSound(location, doorSound(clicked.getType(), open), SoundCategory.BLOCKS, 1, 1);
@@ -231,9 +263,8 @@ public final class ProtectionListener implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void open(InventoryOpenEvent e) {
     if (e.getPlayer() instanceof Player p
-        && keys(e.getInventory()).stream().anyMatch(b -> inventoryDenied(p, b))) {
+        && inventoryDenied(p, e.getInventory(), true)) {
       e.setCancelled(true);
-      service.tell(p, "locked");
     }
   }
 
@@ -241,7 +272,7 @@ public final class ProtectionListener implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void click(InventoryClickEvent e) {
     if (e.getWhoClicked() instanceof Player p
-        && keys(e.getView().getTopInventory()).stream().anyMatch(b -> inventoryDenied(p, b))) {
+        && inventoryDenied(p, e.getView().getTopInventory(), false)) {
       e.setCancelled(true);
       plugin.scheduler().player(p, p::closeInventory);
     }
@@ -250,8 +281,10 @@ public final class ProtectionListener implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void drag(InventoryDragEvent e) {
     if (e.getWhoClicked() instanceof Player p
-        && keys(e.getView().getTopInventory()).stream().anyMatch(b -> inventoryDenied(p, b)))
+        && inventoryDenied(p, e.getView().getTopInventory(), false)) {
       e.setCancelled(true);
+      plugin.scheduler().player(p, p::closeInventory);
+    }
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

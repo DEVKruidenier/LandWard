@@ -108,6 +108,7 @@ gui:
   hint-build: "放置和破壞方塊"
   hint-containers: "打開箱子和其他容器"
   hint-doors: "開門和活板門"
+  hint-doors-and-gates: "開啟門、活板門和柵欄門"
   hint-interactions: "使用標誌、按鈕和控制桿"
   hint-entities-animals: "餵食、繁殖和牽引動物"
   hint-entities-objects: "使用船隻、礦車和裝甲架"

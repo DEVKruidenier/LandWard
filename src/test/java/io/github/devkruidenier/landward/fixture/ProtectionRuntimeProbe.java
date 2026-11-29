@@ -4,6 +4,9 @@ import io.github.devkruidenier.landward.LandWardPlugin;
 import io.github.devkruidenier.landward.blockprotection.*;
 import io.github.devkruidenier.landward.claim.LandManager;
 import io.github.devkruidenier.landward.model.ChunkPosition;
+import io.github.devkruidenier.landward.model.LandProtectionSettings;
+import io.github.devkruidenier.landward.model.MemberPermissions;
+import io.github.devkruidenier.landward.protection.ClaimProtectionListener;
 import io.github.devkruidenier.landward.storage.sqlite.SqliteLandStorage;
 import java.lang.reflect.Proxy;
 import java.util.*;
@@ -64,6 +67,9 @@ public final class ProtectionRuntimeProbe {
         Player lockOwner = player(member, world, x, y, z),
             landOwner = player(owner, world, x, y, z),
             visitor = player(guest, world, x, y, z);
+        var landListener = new ClaimProtectionListener(plugin, lands, null, plugin.adminBypasses());
+        verifyLayeredPermissions(plugin, lands, listener, landListener, land.id(), owner,
+            lockOwner, visitor, world.getBlockAt(x + 7, y, z));
         var chest = world.getBlockAt(x, y, z);
         chest.setType(Material.CHEST, false);
         var hopper = world.getBlockAt(x + 3, y, z);
@@ -525,6 +531,123 @@ public final class ProtectionRuntimeProbe {
         top.getItem(top.getSize() - 9).getType() == Material.ARROW
             && top.getItem(top.getSize() - 1).getType() == Material.BARRIER,
         "Footer navigation icons");
+  }
+
+  private void verifyLayeredPermissions(
+      LandWardPlugin plugin, LandManager lands, ProtectionListener locks,
+      ClaimProtectionListener claims, UUID land, UUID owner, Player member, Player shared, Block block)
+      throws Exception {
+    var placing = new ProtectionActor(member.getUniqueId(), true, true, false, false);
+    var landOwner = player(owner, block.getWorld(), block.getX(), block.getY(), block.getZ());
+    lands.addMember(owner, shared.getUniqueId());
+    for (var material : List.of(Material.CHEST, Material.TRAPPED_CHEST, Material.COPPER_CHEST,
+        Material.BARREL, Material.SHULKER_BOX, Material.OAK_DOOR, Material.IRON_DOOR,
+        Material.OAK_TRAPDOOR, Material.OAK_FENCE_GATE, Material.CHEST)) {
+      boolean container = material == Material.CHEST || material == Material.TRAPPED_CHEST
+          || material == Material.COPPER_CHEST || material == Material.BARREL || material == Material.SHULKER_BOX;
+      boolean doubleChest = material == Material.CHEST && block.getType() == Material.OAK_FENCE_GATE;
+      var data = material.createBlockData();
+      if (data instanceof org.bukkit.block.data.type.Door door) {
+        door.setHalf(org.bukkit.block.data.Bisected.Half.BOTTOM);
+        var top = (org.bukkit.block.data.type.Door) door.clone();
+        top.setHalf(org.bukkit.block.data.Bisected.Half.TOP);
+        block.getRelative(BlockFace.UP).setBlockData(top, false);
+      } else if (doubleChest && data instanceof Chest chest) {
+        chest.setFacing(BlockFace.NORTH);
+        chest.setType(Chest.Type.LEFT);
+        block.setBlockData(chest, false);
+        var other = ProtectionBlocks.part(block).unit().get(1);
+        var right = (Chest) chest.clone();
+        right.setType(Chest.Type.RIGHT);
+        block.getWorld().getBlockAt(other.x(), other.y(), other.z()).setBlockData(right, false);
+      }
+      block.setBlockData(data, false);
+      Map<BlockKey, UUID> generations = new HashMap<>();
+      for (var key : ProtectionBlocks.part(block).unit()) {
+        UUID generation = UUID.randomUUID();
+        lands.recordPlacement(new BlockPlacement(key, land, member.getUniqueId(), material.name(), generation));
+        generations.put(key, generation);
+      }
+      var before = List.of(false, true);
+      for (boolean rights : before) {
+        setLandRights(lands, owner, member, shared, container, rights);
+        assertInteraction(claims, locks, shared, block, container, rights, "unlocked");
+      }
+      var privateLock = lands.protect(placing, land, material.name(), ProtectionBlocks.part(block).unit(),
+          generations, -1);
+      for (boolean rights : before.reversed()) {
+        setLandRights(lands, owner, member, shared, container, rights);
+        assertInteraction(claims, locks, member, block, container, rights, "own lock");
+        assertInteraction(claims, locks, shared, block, container, false, "someone else's private lock");
+        assertInteraction(claims, locks, landOwner, block, container, false, "land owner without lock bypass");
+        admin = true;
+        try {
+          assertInteraction(claims, locks, shared, block, container, rights, "personal admin bypass");
+        } finally {
+          admin = false;
+        }
+        check(lands.personalProtections().get(privateLock.id()).equals(privateLock),
+            "Land permission changes leave the private lock intact");
+      }
+      lands.sharePersonal(placing, privateLock.id(), privateLock.revision(),
+          Set.of(shared.getUniqueId()));
+      var sharedLock = lands.personalProtections().get(privateLock.id());
+      for (boolean rights : before) {
+        setLandRights(lands, owner, member, shared, container, rights);
+        assertInteraction(claims, locks, shared, block, container, rights, "explicit share");
+        check(lands.personalProtections().get(sharedLock.id()).equals(sharedLock),
+            "Land permission changes leave sharing intact");
+      }
+      plugin.getConfig().set("block-protection.land-owner-bypass", true);
+      assertInteraction(claims, locks, landOwner, block, container, true, "configured land-owner bypass");
+      plugin.getConfig().set("block-protection.land-owner-bypass", false);
+      lands.sharePersonal(placing, sharedLock.id(), sharedLock.revision(), Set.of());
+      var unshared = lands.personalProtections().get(sharedLock.id());
+      assertInteraction(claims, locks, shared, block, container, false, "sharing revoked");
+      plugin.getConfig().set("block-protection.enabled", false);
+      assertInteraction(claims, locks, shared, block, container, true, "personal layer disabled");
+      setLandRights(lands, owner, member, shared, container, false);
+      assertInteraction(claims, locks, shared, block, container, false, "land rights still active");
+      plugin.getConfig().set("block-protection.enabled", true);
+      setLandRights(lands, owner, member, shared, container, true);
+      assertInteraction(claims, locks, shared, block, container, false, "stored lock active again");
+      lands.removePersonal(placing, unshared.id(), unshared.revision());
+      lands.forgetPersonal(generations.keySet().stream().toList());
+    }
+    lands.removeMember(owner, shared.getUniqueId());
+  }
+
+  private static void setLandRights(LandManager lands, UUID owner, Player member, Player shared,
+      boolean container, boolean allowed) throws Exception {
+    if (container) {
+      for (var player : List.of(member, shared)) {
+        lands.updateMemberPermission(owner, player.getUniqueId(), MemberPermissions.Permission.CONTAINERS, allowed);
+      }
+    } else {
+      lands.updateProtectionSetting(owner, LandProtectionSettings.Setting.DOORS, allowed);
+    }
+  }
+
+  private void assertInteraction(ClaimProtectionListener claims, ProtectionListener locks, Player player,
+      Block block, boolean container, boolean allowed, String scenario) {
+    var interaction = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, null, block,
+        BlockFace.UP, EquipmentSlot.HAND);
+    claims.onInteract(interaction);
+    if (!interaction.isCancelled()) locks.interact(interaction);
+    String detail = block.getType() + " / " + scenario + " / expected " + allowed;
+    check(interaction.isCancelled() != allowed, detail);
+    if (container) {
+      var inventory = ((InventoryHolder) block.getState()).getInventory();
+      var view = (InventoryView) Proxy.newProxyInstance(InventoryView.class.getClassLoader(),
+          new Class<?>[] {InventoryView.class}, (proxy, method, arguments) -> switch (method.getName()) {
+            case "getPlayer" -> player;
+            case "getTopInventory" -> inventory;
+            default -> null;
+          });
+      var open = new InventoryOpenEvent(view);
+      locks.open(open);
+      check(open.isCancelled() != allowed, "Inventory open: " + detail);
+    }
   }
 
   private Player player(UUID id, World world, int x, int y, int z) {

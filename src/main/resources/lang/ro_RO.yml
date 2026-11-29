@@ -108,6 +108,7 @@ gui:
   hint-build: "Plasați și spargeți blocuri"
   hint-containers: "Cufere deschise și alte recipiente"
   hint-doors: "Deschideți uși și trape"
+  hint-doors-and-gates: "Deschide uși, trape și porți de gard"
   hint-interactions: "Folosiți semne, butoane și pârghii"
   hint-entities-animals: "Hrăniți, reproduceți și lăsați animalele în lesă"
   hint-entities-objects: "Folosiți bărci, cărucioare de mine și suporturi pentru blindaje"

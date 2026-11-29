@@ -108,6 +108,7 @@ gui:
   hint-build: "Helyezze el és törje meg a blokkokat"
   hint-containers: "Nyissa ki a ládákat és egyéb tartályokat"
   hint-doors: "Nyitott ajtók és csapóajtók"
+  hint-doors-and-gates: "Ajtók, csapóajtók és kerítéskapuk nyitása"
   hint-interactions: "Használjon táblákat, gombokat és karokat"
   hint-entities-animals: "állatok takarmányozása, tenyésztése és pórázzal"
   hint-entities-objects: "Használjon csónakokat, aknakocsikat és páncélos állványokat"

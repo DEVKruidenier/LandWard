@@ -13,6 +13,8 @@ import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.type.Door;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -29,6 +31,8 @@ public final class NativeProtectionProbe {
   private final JavaPlugin probe;
   private final Map<Block, org.bukkit.block.data.BlockData> previous = new LinkedHashMap<>();
   private ProtectionListener listener;
+  private final Listener externalProtection = new Listener() {};
+  private boolean externalDoorDenied;
   private ProtectionService service;
   private SqliteLandStorage db;
   private LandManager lands;
@@ -103,6 +107,13 @@ public final class NativeProtectionProbe {
       service = new ProtectionService(plugin, lands);
       listener = new ProtectionListener(plugin, lands, service);
       Bukkit.getPluginManager().registerEvents(listener, probe);
+      Bukkit.getPluginManager().registerEvent(
+          PlayerInteractEvent.class, externalProtection, EventPriority.HIGHEST,
+          (ignored, event) -> {
+            var interact = (PlayerInteractEvent) event;
+            if (externalDoorDenied && (lower.equals(interact.getClickedBlock())
+                || upper.equals(interact.getClickedBlock()))) interact.setCancelled(true);
+          }, probe);
       player =
           (Player)
               Proxy.newProxyInstance(
@@ -218,15 +229,21 @@ public final class NativeProtectionProbe {
       verifyDoorMaterials(index + 1);
       return;
     }
-    click(lower);
-    check(
-        ((Door) lower.getBlockData()).isOpen() && ((Door) upper.getBlockData()).isOpen(),
-        "Both halves open before the lower-half click returns: " + materials.get(index));
-    click(upper);
-    check(
-        !((Door) lower.getBlockData()).isOpen() && !((Door) upper.getBlockData()).isOpen(),
-        "Both halves close before the upper-half click returns: " + materials.get(index));
-    verifyDoorMaterials(index + 1);
+    externalDoorDenied = true;
+    check(doorClick(lower).isCancelled(), "Later protection listener denies door use");
+    later(2, () -> {
+      checkDoorState(false, "Later external cancellation leaves both halves closed");
+      externalDoorDenied = false;
+      simulateVanillaDoorClick(lower, true);
+      later(2, () -> {
+        checkDoorState(true, "Both halves open after the approved lower-half interaction");
+        simulateVanillaDoorClick(upper, false);
+        later(2, () -> {
+          checkDoorState(false, "Both halves close after the approved upper-half interaction");
+          verifyDoorMaterials(index + 1);
+        });
+      });
+    });
   }
 
   private void verifyProtectedLever() throws Exception {
@@ -253,24 +270,29 @@ public final class NativeProtectionProbe {
                   List.of(ProtectionBlocks.key(lever)),
                   Map.of(),
                   -1);
+          externalDoorDenied = true;
           toggleLever(lever, true);
           later(
               5,
               () -> {
-                checkDoorState(
-                    true, "Protected lever opens both iron door halves through its backing block");
+                checkDoorState(false, "External denial at the door also blocks linked lever use");
+                externalDoorDenied = false;
                 toggleLever(lever, false);
                 later(
                     5,
                     () -> {
-                      checkDoorState(false, "Protected lever closes both halves when switched off");
-                      verifySingleProtectedBreak(
-                          lever,
-                          leverLock,
-                          () -> {
+                      toggleLever(lever, true);
+                      later(5, () -> {
+                        checkDoorState(true, "Protected lever opens both halves through its backing block");
+                        toggleLever(lever, false);
+                        later(5, () -> {
+                          checkDoorState(false, "Protected lever closes both halves when switched off");
+                          verifySingleProtectedBreak(lever, leverLock, () -> {
                             backing.setType(Material.AIR, false);
                             verifySingleBlockTypes(lever, actor, door.landId(), 0);
                           });
+                        });
+                      });
                     });
               });
         });
@@ -729,14 +751,19 @@ public final class NativeProtectionProbe {
         });
   }
 
-  private void click(Block target) {
+  private PlayerInteractEvent doorClick(Block target) {
     var event =
         new PlayerInteractEvent(
             player, Action.RIGHT_CLICK_BLOCK, null, target, BlockFace.NORTH, EquipmentSlot.HAND);
     Bukkit.getPluginManager().callEvent(event);
-    check(
-        event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY,
-        "Handled click suppresses the second vanilla toggle");
+    return event;
+  }
+
+  private void simulateVanillaDoorClick(Block target, boolean open) {
+    check(!doorClick(target).isCancelled(), "Authorized use remains available to vanilla");
+    var door = (Door) target.getBlockData();
+    door.setOpen(open);
+    target.setBlockData(door, false);
   }
 
   @FunctionalInterface
@@ -766,6 +793,7 @@ public final class NativeProtectionProbe {
   private void finish(Throwable error) {
     try {
       if (listener != null) HandlerList.unregisterAll(listener);
+      HandlerList.unregisterAll(externalProtection);
       if (service != null) service.close();
       if (db != null) db.close();
       previous.forEach((b, data) -> b.setBlockData(data, false));

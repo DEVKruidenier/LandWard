@@ -108,6 +108,7 @@ gui:
   hint-build: "Blöcke platzieren und abbauen"
   hint-containers: "Truhen und andere Behälter öffnen"
   hint-doors: "Türen und Falltüren öffnen"
+  hint-doors-and-gates: "Türen, Falltüren und Zauntore öffnen"
   hint-interactions: "Schilder, Knöpfe und Hebel benutzen"
   hint-entities-animals: "Tiere füttern, züchten und anleinen"
   hint-entities-objects: "Boote, Loren und Rüstungsständer benutzen"

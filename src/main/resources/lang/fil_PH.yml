@@ -108,6 +108,7 @@ gui:
   hint-build: "Ilagay at basagin ang mga bloke"
   hint-containers: "Buksan ang mga dibdib at iba pang lalagyan"
   hint-doors: "Buksan ang mga pinto at mga trapdoor"
+  hint-doors-and-gates: "Buksan ang mga pinto, trapdoor at tarangkahan"
   hint-interactions: "Gumamit ng mga palatandaan, butones at lever"
   hint-entities-animals: "Pakanin, palahi at tali ng mga hayop"
   hint-entities-objects: "Gumamit ng mga bangka, minecart at armor stand"

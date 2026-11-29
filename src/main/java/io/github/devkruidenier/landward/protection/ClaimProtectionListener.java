@@ -9,7 +9,6 @@ import io.github.devkruidenier.landward.model.Land;
 import io.github.devkruidenier.landward.model.LandType;
 import io.github.devkruidenier.landward.model.MemberPermissions;
 import io.github.devkruidenier.landward.model.LandProtectionSettings;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -39,10 +38,6 @@ import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.Tag;
-
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,12 +48,14 @@ public final class ClaimProtectionListener implements Listener {
     private final LandManager landManager;
     private final CombatTagService combatTags;
     private final AdminBypassService adminBypasses;
+    private final ClaimBlockAccess blockAccess;
 
     public ClaimProtectionListener(LandWardPlugin plugin, LandManager landManager, CombatTagService combatTags, AdminBypassService adminBypasses) {
         this.plugin = plugin;
         this.landManager = landManager;
         this.combatTags = combatTags;
         this.adminBypasses = adminBypasses;
+        this.blockAccess = new ClaimBlockAccess(plugin, landManager);
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
@@ -88,38 +85,22 @@ public final class ClaimProtectionListener implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         Block clicked = event.getClickedBlock();
         boolean spawningEntity = event.getItem() != null && event.getItem().getType().name().endsWith("_SPAWN_EGG");
-        if (clicked != null) {
-            Optional<Land> land = landAt(clicked.getLocation());
-            if (land.isPresent() && landManager.typeOf(land.get()) == LandType.ADMIN) {
-                if (spawningEntity ? !allowed(event.getPlayer(), land.get(), MemberPermissions.Permission.ENTITIES)
-                        : !adminAllowedToInteract(event.getPlayer(), land.get(), clicked)) {
-                    deny(event.getPlayer(), land.get(), event::setCancelled);
-                }
-                return;
-            }
-            if (land.isPresent() && landManager.typeOf(land.get()) == LandType.PLAYER) {
-                if (spawningEntity) {
-                    denyIfNeeded(event.getPlayer(), clicked.getLocation(), MemberPermissions.Permission.ENTITIES, event::setCancelled);
-                } else if (!playerAllowedToInteract(event.getPlayer(), land.get(), clicked)) {
-                    deny(event.getPlayer(), land.get(), event::setCancelled);
-                }
-                return;
-            }
-            MemberPermissions.Permission permission = spawningEntity
-                    ? MemberPermissions.Permission.ENTITIES
-                    : clicked.getState() instanceof InventoryHolder
-                    ? MemberPermissions.Permission.CONTAINERS
-                    : MemberPermissions.Permission.BUILD;
-            denyIfNeeded(event.getPlayer(), clicked.getLocation(), permission, event::setCancelled);
-            return;
-        }
         if (spawningEntity) {
             denyIfNeeded(
                     event.getPlayer(),
-                    event.getPlayer().getLocation(),
+                    clicked == null ? event.getPlayer().getLocation() : clicked.getLocation(),
                     MemberPermissions.Permission.ENTITIES,
                     event::setCancelled
             );
+        }
+        if (clicked != null && !event.isCancelled()) {
+            landAt(clicked.getLocation()).ifPresent(land -> {
+                var target = ClaimBlockAccess.target(clicked);
+                if ((!spawningEntity || target != ClaimBlockAccess.Target.BUILD)
+                        && !blockAccess.allowed(event.getPlayer(), land, target)) {
+                    deny(event.getPlayer(), land, event::setCancelled);
+                }
+            });
         }
     }
 
@@ -284,15 +265,7 @@ public final class ClaimProtectionListener implements Listener {
 
     private void deny(Player player, Land land, java.util.function.Consumer<Boolean> cancellation) {
         cancellation.accept(true);
-        plugin.scheduler().player(player, () -> {
-        String locale = plugin.localeService().localeFor(player);
-        String key = player.hasPermission("landward.bypass")
-                && !adminBypasses.isEnabled(player.getUniqueId())
-                ? "protection.denied-bypass"
-                : "protection.denied";
-        String message = plugin.localeService().message(locale, key, Map.of("name", land.name()));
-        plugin.messages().actionbar(player, ChatColor.RED + message);
-        });
+        blockAccess.tellDenied(player, land);
     }
 
     private boolean allowed(Player player, Land land, MemberPermissions.Permission permission) {
@@ -370,40 +343,6 @@ public final class ClaimProtectionListener implements Listener {
         if (target instanceof Enemy) return settings.hostileMobKills();
         if (target instanceof Animals) return settings.passiveMobKills();
         return true;
-    }
-
-    private boolean adminAllowedToInteract(Player player, Land land, Block block) {
-        if (adminBypasses.isEnabled(player.getUniqueId())) return true;
-        boolean trusted = !landManager.permissions(player.getUniqueId(), land.id()).equals(MemberPermissions.NONE);
-        org.bukkit.Material type = block.getType();
-        if (block.getState() instanceof InventoryHolder || type == org.bukkit.Material.ENDER_CHEST) {
-            return allowed(player, land, MemberPermissions.Permission.CONTAINERS);
-        }
-        if (type.name().endsWith("_DOOR") || type.name().endsWith("_TRAPDOOR")) {
-            return trusted || plugin.getConfig().getBoolean("admin-claims.protection.allow-doors", false);
-        }
-        if (Tag.SIGNS.isTagged(type) || type.name().endsWith("_BUTTON") || type.name().endsWith("_PRESSURE_PLATE") || type == org.bukkit.Material.LEVER) {
-            return trusted || plugin.getConfig().getBoolean("admin-claims.protection.allow-interactions", false);
-        }
-        return allowed(player, land, MemberPermissions.Permission.BUILD);
-    }
-
-    private boolean playerAllowedToInteract(Player player, Land land, Block block) {
-        if (adminBypasses.isEnabled(player.getUniqueId())) return true;
-        MemberPermissions permissions = landManager.permissions(player.getUniqueId(), land.id());
-        org.bukkit.Material type = block.getType();
-        PlayerClaimInteractionAccess.Target target;
-        if (block.getState() instanceof InventoryHolder || type == org.bukkit.Material.ENDER_CHEST) {
-            target = PlayerClaimInteractionAccess.Target.CONTAINER;
-        } else if (type.name().endsWith("_DOOR") || type.name().endsWith("_TRAPDOOR")) {
-            target = PlayerClaimInteractionAccess.Target.DOOR;
-        } else if (Tag.SIGNS.isTagged(type) || type.name().endsWith("_BUTTON")
-                || type.name().endsWith("_PRESSURE_PLATE") || type == org.bukkit.Material.LEVER) {
-            target = PlayerClaimInteractionAccess.Target.CONTROL;
-        } else {
-            target = PlayerClaimInteractionAccess.Target.BUILD;
-        }
-        return PlayerClaimInteractionAccess.allowed(player.getUniqueId(), land, permissions, target);
     }
 
     private boolean pistonMovementAllowed(java.util.List<Block> blocks, int deltaX, int deltaY, int deltaZ) {

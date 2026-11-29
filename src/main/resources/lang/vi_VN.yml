@@ -108,6 +108,7 @@ gui:
   hint-build: "Đặt và phá vỡ khối"
   hint-containers: "Rương mở và các thùng chứa khác"
   hint-doors: "Cửa mở và cửa sập"
+  hint-doors-and-gates: "Mở cửa, cửa sập và cổng hàng rào"
   hint-interactions: "Sử dụng biển báo, nút bấm và đòn bẩy"
   hint-entities-animals: "Cho ăn, gây giống và xích động vật"
   hint-entities-objects: "Sử dụng thuyền, xe chở mìn và giá treo áo giáp"

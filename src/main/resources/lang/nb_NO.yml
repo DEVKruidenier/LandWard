@@ -108,6 +108,7 @@ gui:
   hint-build: "Plasser og bryt blokker"
   hint-containers: "Åpne kister og andre beholdere"
   hint-doors: "Åpne dører og falldører"
+  hint-doors-and-gates: "Åpne dører, falldører og gjerdeporter"
   hint-interactions: "Bruk skilt, knapper og spaker"
   hint-entities-animals: "Fôr, avl og bånd dyr"
   hint-entities-objects: "Bruk båter, minevogner og rustningsstativer"

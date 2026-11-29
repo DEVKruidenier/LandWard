@@ -1,6 +1,6 @@
 # LandWard
 
-LandWard 1.0.6.0 adds optional [Personal Block Protection](https://github.com/DEVKruidenier/LandWard/wiki/Block-Protection) for private and shared access to individual blocks in player lands.
+LandWard 1.0.6.0 adds optional [Personal Block Protection](https://github.com/DEVKruidenier/LandWard/wiki/Block-Protection) for private and shared access to individual blocks in player lands. Container or door permissions and personal locks both apply. Sharing a lock leaves the member’s land permissions intact.
 
 Update staging and PlaceholderAPI behavior are documented in the
 [Wiki](https://github.com/DEVKruidenier/LandWard/wiki).
@@ -92,9 +92,3 @@ includes its own connection pool, metrics client and Adventure support for Spigo
 Copyright © 2026 DEVKruidenier.
 
 LandWard is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
-
-## Development preview
-
-The unreleased **1.0.6.0-beta1** adds optional, GUI-managed private/shared block
-protection. See [Personal Block Protection](https://github.com/DEVKruidenier/LandWard/wiki/Block-Protection)
-for ownership, administrator access and safe upgrade configuration.

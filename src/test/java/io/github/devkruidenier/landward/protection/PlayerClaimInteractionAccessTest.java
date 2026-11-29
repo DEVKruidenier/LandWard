@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
-import static io.github.devkruidenier.landward.protection.PlayerClaimInteractionAccess.Target.*;
+import static io.github.devkruidenier.landward.protection.ClaimBlockAccess.Target.*;
 
 class PlayerClaimInteractionAccessTest {
     private final UUID owner = UUID.randomUUID();
@@ -14,30 +14,30 @@ class PlayerClaimInteractionAccessTest {
             MemberPermissions.NONE, new LandProtectionSettings(false, false, false, false, false, false));
 
     @Test void ownerCanOpenDoorAndUseControlsWithAllMemberSettingsDenied() {
-        assertTrue(PlayerClaimInteractionAccess.allowed(owner, denied, MemberPermissions.FULL, DOOR));
-        assertTrue(PlayerClaimInteractionAccess.allowed(owner, denied, MemberPermissions.FULL, CONTROL));
+        assertTrue(PlayerClaimInteractionAccess.allowed(owner, denied, MemberPermissions.FULL, true, DOOR));
+        assertTrue(PlayerClaimInteractionAccess.allowed(owner, denied, MemberPermissions.FULL, true, CONTROL));
         assertFalse(denied.protectionSettings().doors());
         assertFalse(denied.protectionSettings().interactions());
     }
 
     @Test void ownershipIsIndependentOfDefaultOrCachedMemberRights() {
-        for (var target : PlayerClaimInteractionAccess.Target.values()) {
-            assertTrue(PlayerClaimInteractionAccess.allowed(owner, denied, MemberPermissions.NONE, target));
+        for (var target : ClaimBlockAccess.Target.values()) {
+            assertTrue(PlayerClaimInteractionAccess.allowed(owner, denied, MemberPermissions.NONE, false, target));
         }
     }
 
     @Test void membersStillRespectDisabledDoorAndControlSettings() {
-        assertFalse(PlayerClaimInteractionAccess.allowed(other, denied, MemberPermissions.FULL, DOOR));
-        assertFalse(PlayerClaimInteractionAccess.allowed(other, denied, MemberPermissions.FULL, CONTROL));
-        assertTrue(PlayerClaimInteractionAccess.allowed(other, denied, MemberPermissions.FULL, BUILD));
-        assertTrue(PlayerClaimInteractionAccess.allowed(other, denied, MemberPermissions.FULL, CONTAINER));
+        assertFalse(PlayerClaimInteractionAccess.allowed(other, denied, MemberPermissions.FULL, true, DOOR));
+        assertFalse(PlayerClaimInteractionAccess.allowed(other, denied, MemberPermissions.FULL, true, CONTROL));
+        assertTrue(PlayerClaimInteractionAccess.allowed(other, denied, MemberPermissions.FULL, true, BUILD));
+        assertTrue(PlayerClaimInteractionAccess.allowed(other, denied, MemberPermissions.FULL, true, CONTAINER));
     }
 
     @Test void enabledMemberSettingsDoNotGrantVisitorsAccess() {
         var enabled = new Land(denied.id(), owner, denied.name(), Instant.EPOCH,
                 MemberPermissions.FULL, LandProtectionSettings.DEFAULT);
-        for (var target : PlayerClaimInteractionAccess.Target.values()) {
-            assertFalse(PlayerClaimInteractionAccess.allowed(other, enabled, MemberPermissions.NONE, target));
+        for (var target : ClaimBlockAccess.Target.values()) {
+            assertFalse(PlayerClaimInteractionAccess.allowed(other, enabled, MemberPermissions.NONE, false, target));
         }
     }
 
@@ -45,16 +45,24 @@ class PlayerClaimInteractionAccessTest {
         var enabled = new Land(denied.id(), owner, denied.name(), Instant.EPOCH,
                 MemberPermissions.FULL, LandProtectionSettings.DEFAULT);
         var member = new MemberPermissions(false, false, true);
-        assertTrue(PlayerClaimInteractionAccess.allowed(other, enabled, member, DOOR));
-        assertTrue(PlayerClaimInteractionAccess.allowed(other, enabled, member, CONTROL));
-        assertFalse(PlayerClaimInteractionAccess.allowed(other, enabled, member, BUILD));
-        assertFalse(PlayerClaimInteractionAccess.allowed(other, enabled, member, CONTAINER));
+        assertTrue(PlayerClaimInteractionAccess.allowed(other, enabled, member, true, DOOR));
+        assertTrue(PlayerClaimInteractionAccess.allowed(other, enabled, member, true, CONTROL));
+        assertFalse(PlayerClaimInteractionAccess.allowed(other, enabled, member, true, BUILD));
+        assertFalse(PlayerClaimInteractionAccess.allowed(other, enabled, member, true, CONTAINER));
     }
 
     @Test void transferringOwnershipTransfersOwnerAccess() {
         var transferred = new Land(denied.id(), other, denied.name(), Instant.EPOCH,
                 denied.memberPermissions(), denied.protectionSettings());
-        assertTrue(PlayerClaimInteractionAccess.allowed(other, transferred, MemberPermissions.NONE, DOOR));
-        assertFalse(PlayerClaimInteractionAccess.allowed(owner, transferred, MemberPermissions.NONE, DOOR));
+        assertTrue(PlayerClaimInteractionAccess.allowed(other, transferred, MemberPermissions.NONE, false, DOOR));
+        assertFalse(PlayerClaimInteractionAccess.allowed(owner, transferred, MemberPermissions.NONE, false, DOOR));
+    }
+
+    @Test void aMemberWithNoIndividualGrantsCanStillUseDoorAndControlWhenAllowedByLand() {
+        var enabled = new Land(denied.id(), owner, denied.name(), Instant.EPOCH,
+                MemberPermissions.NONE, LandProtectionSettings.DEFAULT);
+        assertTrue(PlayerClaimInteractionAccess.allowed(other, enabled, MemberPermissions.NONE, true, DOOR));
+        assertTrue(PlayerClaimInteractionAccess.allowed(other, enabled, MemberPermissions.NONE, true, CONTROL));
+        assertFalse(PlayerClaimInteractionAccess.allowed(other, enabled, MemberPermissions.NONE, true, CONTAINER));
     }
 }
