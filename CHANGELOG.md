@@ -2,31 +2,23 @@
 
 All notable changes to LandWard will be documented here.
 
-## [1.0.6.2-beta3] - 2026-12-01
+## [1.0.6.2] - 2026-12-01
 
-This is a development build for testing.
+### Claims, protection and warps
 
-- Honor each world's LandWard switch for personal block protection. Disabling a world pauses enforcement there and retains valid locks for when the world is enabled again.
-- Show why a named warp cannot be used, including disabled or unloaded destinations, missing access, changed destinations and unsafe landings.
+- Personal locks follow the world's LandWard setting. Disabling a world pauses enforcement and preserves intact locks. Replaced blocks lose their old locks.
+- Delete and unclaim confirmations recheck the selected land. Revoking a bypass permission takes effect immediately.
+- Safe Zones apply PvP and mob rules separately from entity interaction. World and WorldGuard PvP rules still take priority.
+- Menu clicks are discarded when their inventory view is no longer active. The ownership-transfer anvil also blocks item dragging.
+- A named warp can land up to one block lower on a safe surface at the same X/Z coordinates. The saved warp stays the same. Warp feedback explains why travel stops.
 
-## [1.0.6.2-beta2] - 2026-12-01
+### Storage, updates and compatibility
 
-This is a development build for testing.
-
-- If a warp's stored height is unsafe, a player can land on a safe surface up to one block below it at the same horizontal position. The saved warp stays the same.
-
-## [1.0.6.2-beta1] - 2026-12-01
-
-This is a development build for testing.
-
-- Preserve the current settings when `config.yml` is invalid. Block storage maintenance from clearing the active backend and save the backend selection before making a verified migration active.
-- Read database snapshots consistently during migrations. Database connections configured with `ssl: true` now require TLS.
-- Recheck the land or chunk shown in confirmations before applying administrative changes, and use the current bypass permission for protection checks.
-- Apply Safe Zone PvP and mob rules independently of entity interaction rights. Respect the world and WorldGuard PvP rules during combat.
-- Keep personal lock records consistent when checking changed blocks, and reduce the work required to validate large protection backups.
-- Process inventory transitions on the player's next tick, discard clicks on outdated views, and handle unavailable warp destinations safely.
-- Bound update downloads and verify the downloaded JAR's internal plugin version against the GitHub release. Keep the original download filename.
-- Return consistent PlaceholderAPI defaults when a player has no current location, and remove expired local combat tags during normal server operation.
+- Keep live settings when `config.yml` is invalid. Prevent storage maintenance from clearing the active backend and save the new selection before activating a verified migration.
+- Use consistent database snapshots and unique migration backups. Improve SQLite schema upgrade handling and validation of large protection backups.
+- MySQL and MariaDB connections configured with `ssl: true` now require TLS.
+- Limit update downloads and verify the JAR's internal version against the GitHub release. Verified downloads keep their original filenames.
+- Fix PlaceholderAPI defaults for players without a current location and clean up expired local combat tags.
 
 ## [1.0.6.1] - 2026-11-29
 
