@@ -28,47 +28,96 @@ public final class WarpTeleportService implements Listener {
     public WarpTeleportService(LandWardPlugin plugin, LandManager lands) { this.plugin=plugin; this.lands=lands; }
     public void shutdown() { pending.values().forEach(Pending::stop); pending.clear(); }
     public void begin(Player player, UUID land, UUID warp, boolean admin) {
-        var selected = lands.features(land).warps().stream().filter(value -> value.id().equals(warp)).findFirst().orElse(null);
-        if (selected == null || !permitted(player, land, selected, admin)) { tell(player, "warps.unavailable"); return; }
+        if (!player.isOnline()) return;
+        LandWarp selected = lands.findWarp(land, warp).orElse(null);
+        if (selected == null) {
+            tell(player, "warps.destination-missing");
+            return;
+        }
+        World destination = Bukkit.getWorld(selected.worldId());
+        String rejection = travelRejection(player, land, selected, admin, destination);
+        if (rejection != null) {
+            tell(player, rejection);
+            return;
+        }
         Pending request=new Pending(land, selected, player.getLocation().clone(), admin,
                 Math.max(0, plugin.getConfig().getInt(admin ? "teleportation.admin-warp-delay-seconds" : "teleportation.warp-delay-seconds", 2)) * 20L);
         Pending old=pending.put(player.getUniqueId(), request); if(old!=null) old.stop();
         tell(player, "warps.warming");
-        if(request.remaining==0) finish(player,request);
+        if(request.remaining==0) finish(player, request, destination);
         else request.task=plugin.scheduler().playerRepeat(player, () -> advance(player,request),1);
     }
-    private boolean permitted(Player player, UUID land, LandWarp warp, boolean admin) {
-        World world=Bukkit.getWorld(warp.worldId());
-        return player.isOnline() && plugin.isLandWorld(player.getWorld()) && world!=null && plugin.isLandWorld(world)
-                && !plugin.combatTags().isTagged(player)
-                && (admin ? player.hasPermission("landward.admin") : lands.canUseWarps(player.getUniqueId(), land))
-                && lands.landAt(warp.chunk()).map(value -> value.id().equals(land)).orElse(false)
-                && lands.features(land).warps().contains(warp);
+
+    String travelRejection(Player player, UUID land, LandWarp warp, boolean admin, World destination) {
+        if (!plugin.isLandWorld(player.getWorld())) return "claim.world-disabled";
+        if (plugin.combatTags().isTagged(player)) return "warps.cancelled";
+        if (lands.land(land).isEmpty()) return "warps.destination-missing";
+        boolean hasAccess = admin ? player.hasPermission("landward.admin") : lands.canUseWarps(player.getUniqueId(), land);
+        if (!hasAccess) return "warps.access-denied";
+        if (lands.findWarp(land, warp.id()).filter(warp::equals).isEmpty()
+                || lands.landAt(warp.chunk()).filter(value -> value.id().equals(land)).isEmpty()) {
+            return "warps.destination-missing";
+        }
+        if (destination == null) return "warps.destination-world-unloaded";
+        if (!plugin.isLandWorld(destination)) return "warps.destination-world-disabled";
+        return null;
     }
-    private boolean current(Player player, Pending request) {
-        return pending.get(player.getUniqueId())==request && !moved(player.getLocation(),request.origin)
-                && permitted(player,request.land,request.warp,request.admin);
+
+    private String requestRejection(Player player, Pending request, World destination) {
+        if (moved(player.getLocation(), request.origin)) return "warps.cancelled";
+        return travelRejection(player, request.land, request.warp, request.admin, destination);
     }
+
     private void advance(Player player, Pending request) {
         if(pending.get(player.getUniqueId())!=request) {request.stop();return;}
-        if(!current(player,request)) {cancel(player);return;}
-        if(--request.remaining<=0) finish(player,request);
+        World destination = Bukkit.getWorld(request.warp.worldId());
+        String rejection = requestRejection(player, request, destination);
+        if (rejection != null) {
+            reject(player, request, rejection);
+            return;
+        }
+        if (--request.remaining <= 0) finish(player, request, destination);
     }
-    private void finish(Player player, Pending request) {
+
+    private void finish(Player player, Pending request, World checkedWorld) {
         request.stop();
-        WarpSafety.landingHeight(plugin.scheduler(),Bukkit.getWorld(request.warp.worldId()),request.warp)
+        LandWarp warp = request.warp;
+        WarpSafety.landingHeight(plugin.scheduler(), checkedWorld, warp)
                 .whenComplete((landingHeight,error) -> plugin.scheduler().player(player, () -> {
-                    if(pending.get(player.getUniqueId())!=request) return;
-                    if(error!=null || landingHeight.isEmpty() || !current(player,request)) {
-                        pending.remove(player.getUniqueId(),request); tell(player,"warps.unavailable"); return;
+                    if (pending.get(player.getUniqueId()) != request) return;
+                    World destination = Bukkit.getWorld(warp.worldId());
+                    String rejection = requestRejection(player, request, destination);
+                    if (rejection == null) {
+                        if (error != null || destination != checkedWorld) rejection = "warps.destination-check-failed";
+                        else if (landingHeight.isEmpty()) rejection = "warps.destination-unsafe";
                     }
-                    pending.remove(player.getUniqueId(),request);
-                    LandWarp warp=request.warp;
-                    plugin.scheduler().teleport(player,new Location(Bukkit.getWorld(warp.worldId()),warp.x(),landingHeight.getAsDouble(),warp.z(),warp.yaw(),warp.pitch()))
-                            .whenComplete((ok,failure) -> plugin.scheduler().player(player,
-                                    () -> tell(player,failure==null && Boolean.TRUE.equals(ok) ? "warps.complete" : "warps.unavailable")));
+                    if (rejection != null) {
+                        reject(player, request, rejection);
+                        return;
+                    }
+                    if (!pending.remove(player.getUniqueId(), request)) return;
+                    Location target = new Location(destination, warp.x(), landingHeight.getAsDouble(), warp.z(), warp.yaw(), warp.pitch());
+                    teleport(player, target);
                 }));
     }
+
+    private void teleport(Player player, Location destination) {
+        try {
+            plugin.scheduler().teleport(player, destination).whenComplete((ok, failure) ->
+                    plugin.scheduler().player(player, () -> tell(player,
+                            failure == null && Boolean.TRUE.equals(ok) ? "warps.complete" : "warps.teleport-failed")));
+        } catch (RuntimeException failure) {
+            tell(player, "warps.teleport-failed");
+        }
+    }
+
+    private void reject(Player player, Pending request, String key) {
+        if (pending.remove(player.getUniqueId(), request)) {
+            request.stop();
+            tell(player, key);
+        }
+    }
+
     static boolean moved(Location current, Location origin) {
         return !Objects.equals(current.getWorld(), origin.getWorld()) || current.getX() != origin.getX()
                 || current.getY() != origin.getY() || current.getZ() != origin.getZ();

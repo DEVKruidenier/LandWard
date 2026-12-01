@@ -55,8 +55,9 @@ public final class ProtectionSelectionManager implements Listener {
     var p = e.getPlayer();
     var selected = pending.get(p.getUniqueId());
     if (selected == null) return;
-    if (!service.enabled() || System.nanoTime() >= selected.expires()) {
-      pending.remove(p.getUniqueId());
+    if (!service.enabledIn(p.getWorld()) || System.nanoTime() >= selected.expires()
+        || e.getClickedBlock() != null && !service.enabledIn(e.getClickedBlock().getWorld())) {
+      pending.remove(p.getUniqueId(), selected);
       return;
     }
     if (p.isSneaking()
@@ -77,8 +78,7 @@ public final class ProtectionSelectionManager implements Listener {
     }
     e.setCancelled(true);
     if (!lands.personalMember(selected.land(), p.getUniqueId())
-        || !service.actor(p).create()
-        || !plugin.isLandWorld(p.getWorld())) {
+        || !service.actor(p).create()) {
       service.tell(p, "denied");
       service.tell(p, "cancelled");
       return;
@@ -105,7 +105,8 @@ public final class ProtectionSelectionManager implements Listener {
                 .player(
                     p,
                     () -> {
-                      if (!service.enabled()) return;
+                      if (!service.enabledIn(p.getWorld()) || !service.enabledIn(b.getWorld()))
+                        return;
                       if (error != null) {
                         service.tell(p, "changed");
                         return;

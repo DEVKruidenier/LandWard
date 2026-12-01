@@ -7,6 +7,7 @@ import io.github.devkruidenier.landward.model.Land;
 import io.github.devkruidenier.landward.model.LandMember;
 import io.github.devkruidenier.landward.model.LandType;
 import io.github.devkruidenier.landward.model.LandProtectionSettings;
+import io.github.devkruidenier.landward.model.LandWarp;
 import io.github.devkruidenier.landward.model.MemberPermissions;
 import io.github.devkruidenier.landward.storage.LandStorage;
 import io.github.devkruidenier.landward.storage.StorageException;
@@ -357,6 +358,12 @@ public final class LandManager {
         var features = featuresByLand.get(landId);
         return features != null ? features :
                 new io.github.devkruidenier.landward.model.LandFeatures(landId, LEGACY_ENVIRONMENT, List.of());
+    }
+
+    public Optional<LandWarp> findWarp(UUID landId, UUID warpId) {
+        var features = featuresByLand.get(landId);
+        if (features == null || !landsById.containsKey(landId)) return Optional.empty();
+        return features.warps().stream().filter(warp -> warp.id().equals(warpId)).findFirst();
     }
 
     /**

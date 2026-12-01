@@ -162,7 +162,7 @@ public final class ProtectionGui implements Listener {
   }
 
   public void settings(Player p, ProtectionService.Selection selected) {
-    if (!service.visible(p, selected.land())) return;
+    if (!service.visible(p, selected.land()) || !service.enabledAt(selected.blocks().getFirst())) return;
     var lock = lands.personalProtections().at(selected.blocks().getFirst());
     if (lock != null && !lands.managePersonal(service.actor(p), lock)) {
       service.tell(p, "denied");
@@ -202,6 +202,7 @@ public final class ProtectionGui implements Listener {
           var a = service.actor(p);
           service.submit(
               p,
+              lock.blocks().getFirst(),
               () -> lands.sharePersonal(a, lock.id(), lock.revision(), Set.of()),
               () -> {
                 service.tell(p, "updated");
@@ -229,6 +230,7 @@ public final class ProtectionGui implements Listener {
                 var actor = service.actor(p);
                 service.submit(
                     p,
+                    lock.blocks().getFirst(),
                     () -> {
                       lands.removePersonal(actor, lock.id(), lock.revision());
                       service.resolvedRemoval(lock.blocks());
@@ -248,7 +250,8 @@ public final class ProtectionGui implements Listener {
   }
 
   public void openLock(Player p, BlockProtection lock) {
-    if (!lands.managePersonal(service.actor(p), lock)) {
+    if (!service.visible(p, lock.landId()) || !service.enabledAt(lock.blocks().getFirst())
+        || !lands.managePersonal(service.actor(p), lock)) {
       service.tell(p, "denied");
       return;
     }
@@ -273,6 +276,7 @@ public final class ProtectionGui implements Listener {
         lands.personalProtections().all().stream()
             .filter(l ->
                 l.landId().equals(land)
+                    && service.enabledAt(l.blocks().getFirst())
                     && (all || l.owner().equals(p.getUniqueId()))
                     && (ownerFilter == null || l.owner().equals(ownerFilter)))
             .sorted(
@@ -319,6 +323,7 @@ public final class ProtectionGui implements Listener {
     var owners =
         lands.personalProtections().all().stream()
             .filter(l -> l.landId().equals(land))
+            .filter(l -> service.enabledAt(l.blocks().getFirst()))
             .map(BlockProtection::owner)
             .distinct()
             .sorted()
@@ -340,6 +345,7 @@ public final class ProtectionGui implements Listener {
     var actor = service.actor(p);
     if (lock == null
         || !service.visible(p, lock.landId())
+        || !service.enabledAt(lock.blocks().getFirst())
         || !(actor.adminManage() || lock.owner().equals(actor.id()) && actor.own())) return;
     var ids = new TreeSet<UUID>();
     lands.members(lock.landId()).forEach(m -> ids.add(m.playerId()));
@@ -371,6 +377,7 @@ public final class ProtectionGui implements Listener {
             var a = service.actor(p);
             service.submit(
                 p,
+                current.blocks().getFirst(),
                 () -> lands.sharePersonal(a, id, current.revision(), shared),
                 () -> shared(p, id, page));
           });

@@ -17,6 +17,7 @@ final class WarpSafety {
     private WarpSafety() {}
     private record Part(boolean clear, boolean supported, double floor) {}
 
+    /** An empty result means unsafe geometry. A failed chunk inspection completes exceptionally. */
     static CompletableFuture<OptionalDouble> landingHeight(PlatformScheduler scheduler, World world, LandWarp warp) {
         if (world == null || warp.y() < world.getMinHeight() + 1 || warp.y() + 1.8 >= world.getMaxHeight())
             return CompletableFuture.completedFuture(OptionalDouble.empty());
@@ -28,7 +29,7 @@ final class WarpSafety {
             }
             return inspectChunks(scheduler, world, warp, floor).thenApply(landing ->
                     safe(landing) ? OptionalDouble.of(floor) : OptionalDouble.empty());
-        }).exceptionally(ignored -> OptionalDouble.empty());
+        });
     }
 
     private static boolean safe(List<Part> parts) {

@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.github.devkruidenier"
-version = "1.0.6.2-beta2"
+version = "1.0.6.2-beta3"
 
 val pluginVersion = version.toString()
 

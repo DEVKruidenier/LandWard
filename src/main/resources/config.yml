@@ -85,7 +85,8 @@ claims:
   maximum-lands-per-player: 1
   # Maximum chunks in one land. Set to -1 for unlimited chunks.
   maximum-chunks-per-land: 25
-  # World names where LandWard is fully inactive. Every other world is active.
+  # World names where LandWard protection is inactive, including personal locks.
+  # Existing valid locks are retained and apply again when the world is enabled.
   # Example world: LandWard is disabled in this world until you remove it from this list.
   disabled-worlds:
     - myworld
@@ -253,7 +254,8 @@ integrations:
 block-protection:
   # Set enabled to true to allow players to create personal block locks.
   # Container and door permissions still apply to lock owners and shared members.
-  # Disabling personal locks preserves them and leaves normal land rights active.
+  # Turning off this option preserves valid locks and leaves ordinary land rights active.
+  # The world's own LandWard switch also controls personal lock enforcement.
   # Supports chests (including copper variants), barrels, shulkers, doors,
   # trapdoors, gates, levers and buttons. Ordinary land permissions still apply.
   # Owners may expand their protected chests or break their own protected storage;

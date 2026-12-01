@@ -4,8 +4,10 @@ import io.github.devkruidenier.landward.LandWardPlugin;
 import io.github.devkruidenier.landward.claim.LandManager;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 /** Serialized durable mutations off region threads; committed records are cached by LandManager. */
@@ -65,6 +67,23 @@ public final class ProtectionService implements AutoCloseable {
 
   public boolean enabled() {
     return !closed && plugin.getConfig().getBoolean("block-protection.enabled", false);
+  }
+
+  public boolean enabledIn(World world) {
+    return enabled() && world != null && plugin.isLandWorld(world);
+  }
+
+  /** Keep records in an unavailable world manageable, as long as it is not explicitly disabled. */
+  boolean enabledAt(BlockKey key) {
+    if (!enabled()) return false;
+    var world = Bukkit.getWorld(key.world());
+    return world == null || plugin.isLandWorld(world);
+  }
+
+  boolean tracked(BlockKey key) {
+    return uncertain.containsKey(key)
+        || lands.personalProtections().at(key) != null
+        || lands.personalProtections().placement(key) != null;
   }
 
   public boolean uncertain(BlockKey b) {
@@ -144,7 +163,7 @@ public final class ProtectionService implements AutoCloseable {
 
   public boolean visible(Player p, UUID land) {
     var a = actor(p);
-    return enabled()
+    return enabledIn(p.getWorld())
         && !storageUnavailable
         && (lands.personalMember(land, a.id()) && (a.create() || a.own() || a.landManage())
             || a.adminManage()
@@ -152,7 +171,7 @@ public final class ProtectionService implements AutoCloseable {
   }
 
   public boolean denied(Player p, BlockKey b) {
-    if (!enabled()) return false;
+    if (!enabledAt(b)) return false;
     if (uncertain(b)) return true;
     var lock = lands.personalProtections().at(b);
     if (lock != null)
@@ -181,7 +200,7 @@ public final class ProtectionService implements AutoCloseable {
   }
 
   public boolean mechanical(BlockKey b) {
-    if (!enabled()) return false;
+    if (!enabledAt(b)) return false;
     if (uncertain(b) || lands.personalProtections().at(b) != null) return true;
     var state = automation(b);
     return state.uncertain() || state.owner() != null;
@@ -216,7 +235,7 @@ public final class ProtectionService implements AutoCloseable {
 
   public CompletableFuture<Selection> inspect(UUID land, BlockKey key) {
     var world = Bukkit.getWorld(key.world());
-    if (world == null)
+    if (world == null || !enabledIn(world))
       return CompletableFuture.failedFuture(new IllegalArgumentException("changed"));
     return plugin
         .scheduler()
@@ -239,6 +258,7 @@ public final class ProtectionService implements AutoCloseable {
                   .toList();
           return CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new))
               .thenApply(v -> {
+                if (!enabledIn(world)) throw new IllegalArgumentException("changed");
                 var generations = new HashMap<BlockKey, UUID>();
                 for (var task : tasks) {
                   var part = task.join();
@@ -260,20 +280,26 @@ public final class ProtectionService implements AutoCloseable {
   }
 
   public void submit(Player p, Checked action, Runnable success) {
-    submit(p, action, success, () -> {});
+    enqueue(p, action, success, () -> {}, this::enabled);
+  }
+
+  void submit(Player p, BlockKey location, Checked action, Runnable success) {
+    submit(p, location, action, success, () -> {});
   }
 
   public void maintenance(Player p, Checked action, Runnable success) {
-    enqueue(p, action, success, () -> {}, false);
+    enqueue(p, action, success, () -> {}, () -> true);
   }
 
-  private void submit(Player p, Checked action, Runnable success, Runnable cleanup) {
-    enqueue(p, action, success, cleanup, true);
+  private void submit(Player p, BlockKey location, Checked action, Runnable success, Runnable cleanup) {
+    World initiatingWorld = p.getWorld();
+    enqueue(p, action, success, cleanup, () -> enabledIn(initiatingWorld) && enabledAt(location));
   }
 
   private void enqueue(
-      Player p, Checked action, Runnable success, Runnable cleanup, boolean requiresEnabled) {
-    if (closed || requiresEnabled && !enabled()) {
+      Player p, Checked action, Runnable success, Runnable cleanup,
+      BooleanSupplier available) {
+    if (closed || !available.getAsBoolean()) {
       cleanup.run();
       tell(p, "disabled");
       return;
@@ -281,14 +307,14 @@ public final class ProtectionService implements AutoCloseable {
     try {
       writer.execute(() -> {
         try {
-          if (closed || requiresEnabled && !enabled()) return;
+          if (closed || !available.getAsBoolean()) return;
           action.run();
           plugin
               .scheduler()
               .player(
                   p,
                   () -> {
-                    if (!closed && (!requiresEnabled || enabled())) success.run();
+                    if (!closed && available.getAsBoolean()) success.run();
                   });
         } catch (Exception e) {
           if (e instanceof io.github.devkruidenier.landward.storage.StorageException)
@@ -413,7 +439,7 @@ public final class ProtectionService implements AutoCloseable {
       writer.execute(() -> {
         try {
           for (var placement : placements) lands.recordPlacement(placement);
-          if (enabled()) {
+          if (enabledAt(unit.getFirst())) {
             if (unit.stream().anyMatch(b -> !marker.equals(uncertain.get(b))))
               throw new IllegalArgumentException("changed");
             var generations = new HashMap<BlockKey, UUID>();
@@ -536,6 +562,7 @@ public final class ProtectionService implements AutoCloseable {
               key.x() >> 4,
               key.z() >> 4,
               () -> {
+                if (!enabledIn(world)) return false;
                 var current = lands.personalProtections().get(saved.id());
                 if (current == null || current.revision() != saved.revision()) return false;
                 var block = world.getBlockAt(key.x(), key.y(), key.z());
@@ -568,6 +595,7 @@ public final class ProtectionService implements AutoCloseable {
                     () -> {
                       if (error != null
                           || !selected.equals(now)
+                          || !enabledIn(p.getWorld())
                           || !p.getWorld().getUID().equals(selected.blocks().getFirst().world())) {
                         tell(p, "changed");
                         return;
@@ -583,8 +611,9 @@ public final class ProtectionService implements AutoCloseable {
                       }
                       submit(
                           p,
+                          selected.blocks().getFirst(),
                           () -> {
-                            if (!enabled()
+                            if (!enabledAt(selected.blocks().getFirst())
                                 || selected.blocks().stream()
                                     .anyMatch(b -> !marker.equals(uncertain.get(b))))
                               throw new IllegalArgumentException("changed");
@@ -612,7 +641,8 @@ public final class ProtectionService implements AutoCloseable {
                                 .player(
                                     p,
                                     () -> {
-                                      if (enabled()) success.accept(saved);
+                                      if (enabledIn(p.getWorld()) && enabledAt(selected.blocks().getFirst()))
+                                        success.accept(saved);
                                     });
                           },
                           () -> tell(p, "created"),
@@ -703,7 +733,7 @@ public final class ProtectionService implements AutoCloseable {
                 key.x() >> 4,
                 key.z() >> 4,
                 () -> {
-                  if (!enabled() || lands.personalProtections().get(saved.id()) == null)
+                  if (!enabledIn(world) || lands.personalProtections().get(saved.id()) == null)
                     return false;
                   var block = world.getBlockAt(key.x(), key.y(), key.z());
                   var data = block.getBlockData();

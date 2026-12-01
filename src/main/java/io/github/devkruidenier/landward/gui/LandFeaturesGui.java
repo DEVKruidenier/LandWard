@@ -94,7 +94,7 @@ public final class LandFeaturesGui implements Listener {
                 }
             }
             case WARP -> {
-                var warp = lands.features(holder.land).warps().stream().filter(value -> value.id().equals(holder.warp)).findFirst().orElse(null);
+                var warp = lands.findWarp(holder.land, holder.warp).orElse(null);
                 if (warp == null) { open(player, new Holder(holder.land, holder.admin, Screen.WARPS, holder.page, null)); return; }
                 holder.inventory.setItem(4, item(player, Material.NAME_TAG, warp.name(), List.of(destination(warp))));
                 holder.inventory.setItem(owner ? 12 : 13, button(player, Material.ENDER_PEARL, "warps.teleport", "warps.teleport-click"));
@@ -135,6 +135,12 @@ public final class LandFeaturesGui implements Listener {
         });
     }
     private void handle(Player player, Holder holder, int slot) throws io.github.devkruidenier.landward.storage.StorageException {
+        if (holder.screen == Screen.WARP && slot == (holder.ownerActions ? 12 : 13)) {
+            // Travel rechecks access and the destination and explains why it cannot start.
+            player.closeInventory();
+            teleports.begin(player, holder.land, holder.warp, holder.admin);
+            return;
+        }
         if (!authorized(player, holder.land, holder.admin)) { player.closeInventory(); return; }
         if (slot == holder.inventory.getSize() - 1) { player.closeInventory(); return; }
         if (slot == holder.inventory.getSize() - 9) {
@@ -172,8 +178,7 @@ public final class LandFeaturesGui implements Listener {
             }
             case WARP -> {
                 if (!destinationWorldEnabled(holder.land, holder.warp)) { tell(player, "warps.unavailable"); return; }
-                if (slot == (holder.ownerActions ? 12 : 13)) { player.closeInventory(); teleports.begin(player, holder.land, holder.warp, holder.admin); }
-                else if (slot == 13 && holder.ownerActions && manages(player, holder)) input(player, holder.land, holder.warp);
+                if (slot == 13 && holder.ownerActions && manages(player, holder)) input(player, holder.land, holder.warp);
                 else if (slot == 14 && holder.ownerActions && manages(player, holder)) open(player, new Holder(holder.land, false, Screen.DELETE, holder.page, holder.warp));
             }
             case DELETE -> {
@@ -186,8 +191,16 @@ public final class LandFeaturesGui implements Listener {
         }
     }
     private void input(Player player, UUID land, UUID warp) {
+        String seed = " ";
+        if (warp != null) {
+            LandWarp selected = lands.findWarp(land, warp).orElse(null);
+            if (selected == null) {
+                tell(player, "warps.destination-missing");
+                return;
+            }
+            seed = selected.name();
+        }
         player.closeInventory(); var view = NativeAnvilInput.create(player, text(player, warp == null ? "warps.create" : "warps.rename"));
-        String seed = warp == null ? " " : lands.features(land).warps().stream().filter(value -> value.id().equals(warp)).findFirst().orElseThrow().name();
         view.getTopInventory().setItem(0, item(player, Material.NAME_TAG, seed, List.of()));
         Input input = new Input(land, warp, view);
         inputs.put(player.getUniqueId(), input);
@@ -228,7 +241,7 @@ public final class LandFeaturesGui implements Listener {
     }
     private ItemStack button(Player player, Material material, String key, String hint) { return item(player, material, text(player, key), List.of(text(player, hint))); }
     private boolean destinationWorldEnabled(UUID land, UUID warp) {
-        return lands.features(land).warps().stream().filter(value -> value.id().equals(warp)).findFirst()
+        return lands.findWarp(land, warp)
                 .map(value -> Bukkit.getWorld(value.worldId())).filter(Objects::nonNull).map(plugin::isLandWorld).orElse(false);
     }
     private ItemStack item(Player player, Material material, String label, List<String> lore) {

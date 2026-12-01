@@ -2,6 +2,13 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.0.6.2-beta3] - 2026-12-01
+
+This is a development build for testing.
+
+- Honor each world's LandWard switch for personal block protection. Disabling a world pauses enforcement there and retains valid locks for when the world is enabled again.
+- Show why a named warp cannot be used, including disabled or unloaded destinations, missing access, changed destinations and unsafe landings.
+
 ## [1.0.6.2-beta2] - 2026-12-01
 
 This is a development build for testing.
