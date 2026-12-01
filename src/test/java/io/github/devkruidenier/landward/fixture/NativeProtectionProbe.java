@@ -38,6 +38,8 @@ public final class NativeProtectionProbe {
   private LandManager lands;
   private Object oldEnabled;
   private Object oldAutomatic;
+  private Object oldDisabledWorlds;
+  private boolean changedDisabledWorlds;
   private boolean online = true;
   private Block chest, hopper, lower, upper, power;
   private Player player;
@@ -176,11 +178,91 @@ public final class NativeProtectionProbe {
             check(
                 ((Hopper) hopper.getState()).getInventory().isEmpty(),
                 "Native hopper inventory stays empty");
-            verifyOwnedHopper(lands, land.id(), owner);
+            verifyWorldToggle(land.id(), owner, automatic);
           });
     } catch (Throwable failure) {
       finish(failure);
     }
+  }
+
+  private void verifyWorldToggle(UUID land, UUID owner, Block replace) {
+    var world = chest.getWorld();
+    var chestKey = ProtectionBlocks.key(chest);
+    var doorKey = ProtectionBlocks.key(lower);
+    var replacedKey = ProtectionBlocks.key(replace);
+    var chestRecord = lands.personalProtections().at(chestKey);
+    var doorRecord = lands.personalProtections().at(doorKey);
+    var replacedRecord = lands.personalProtections().at(replacedKey);
+    var handler = Proxy.getInvocationHandler(player);
+    UUID visitorId = UUID.randomUUID();
+    var visitor = (Player) Proxy.newProxyInstance(
+        Player.class.getClassLoader(), new Class<?>[] {Player.class}, (proxy, member, args) ->
+            member.getName().equals("getUniqueId") ? visitorId : handler.invoke(proxy, member, args));
+    check(service.denied(visitor, chestKey), "An active world still denies personal chest access");
+    check(replacedRecord != null, "Replacement starts with an existing lock");
+
+    oldDisabledWorlds = plugin.getConfig().get("claims.disabled-worlds");
+    changedDisabledWorlds = true;
+    var disabledWorlds = new ArrayList<>(plugin.getConfig().getStringList("claims.disabled-worlds"));
+    disabledWorlds.add(world.getName());
+    plugin.getConfig().set("claims.disabled-worlds", disabledWorlds);
+
+    check(!service.visible(player, land), "A disabled world hides personal protection actions");
+    check(!service.mechanical(chestKey) && !service.denied(visitor, chestKey),
+        "A disabled world does not enforce saved locks");
+    var click = new PlayerInteractEvent(
+        visitor, Action.RIGHT_CLICK_BLOCK, null, chest, BlockFace.NORTH, EquipmentSlot.HAND);
+    Bukkit.getPluginManager().callEvent(click);
+    check(!click.isCancelled(), "A disabled world allows ordinary chest interaction");
+    var breaking = new org.bukkit.event.block.BlockBreakEvent(replace, visitor);
+    Bukkit.getPluginManager().callEvent(breaking);
+    check(!breaking.isCancelled(), "A disabled world allows breaking a previously locked block");
+    replace.setType(Material.AIR, true);
+    var replacedBefore = replace.getState();
+    replace.setType(Material.BARREL, false);
+    var replacement = new org.bukkit.event.block.BlockPlaceEvent(
+        replace, replacedBefore, replace.getRelative(BlockFace.DOWN), new ItemStack(Material.BARREL),
+        visitor, true, EquipmentSlot.HAND);
+    Bukkit.getPluginManager().callEvent(replacement);
+    check(!replacement.isCancelled(), "A disabled world allows replacing a previously locked block");
+
+    var added = replace.getRelative(BlockFace.EAST);
+    var addedKey = ProtectionBlocks.key(added);
+    var before = added.getState();
+    added.setType(Material.BARREL, false);
+    var placement = new org.bukkit.event.block.BlockPlaceEvent(
+        added, before, added.getRelative(BlockFace.DOWN), new ItemStack(Material.BARREL),
+        player, true, EquipmentSlot.HAND);
+    Bukkit.getPluginManager().callEvent(placement);
+    check(!placement.isCancelled(), "A disabled world allows ordinary owner placement");
+    power.setType(Material.AIR, true);
+    power.setType(Material.REDSTONE_BLOCK, true);
+
+    later(30, () -> {
+      check(((Hopper) hopper.getState()).getInventory().contains(Material.DIAMOND),
+          "Native hopper transfer works in a disabled world");
+      checkDoorState(true, "Native redstone opens the door in a disabled world");
+      check(chestRecord.equals(lands.personalProtections().at(chestKey))
+              && doorRecord.equals(lands.personalProtections().at(doorKey)),
+          "Toggling the world does not remove unchanged locks");
+      check(lands.personalProtections().get(replacedRecord.id()) == null
+              && db.load().protections().stream().noneMatch(lock -> lock.id().equals(replacedRecord.id())),
+          "Genuine replacement clears the old lock in memory and storage");
+      check(lands.personalProtections().placement(addedKey) != null
+              && lands.personalProtections().at(addedKey) == null,
+          "Disabled auto-locking still records ordinary placement ownership");
+
+      power.setType(Material.AIR, true);
+      ((Hopper) hopper.getState()).getInventory().clear();
+      ((org.bukkit.block.Chest) chest.getState()).getBlockInventory()
+          .setItem(0, new ItemStack(Material.DIAMOND, 4));
+      plugin.getConfig().set("claims.disabled-worlds", oldDisabledWorlds);
+      check(service.denied(visitor, chestKey) && service.mechanical(doorKey),
+          "Re-enabling immediately restores unchanged locks");
+      check(!service.mechanical(replacedKey) && !service.denied(visitor, replacedKey),
+          "Re-enabling leaves a replacement unlocked");
+      verifyOwnedHopper(lands, land, owner);
+    });
   }
 
   private void verifyDoors() throws Exception {
@@ -801,6 +883,7 @@ public final class NativeProtectionProbe {
       if (oldAutomatic != null)
         plugin.getConfig().set("block-protection.auto-protect", oldAutomatic);
       if (oldEnabled != null) plugin.getConfig().set("block-protection.enabled", oldEnabled);
+      if (changedDisabledWorlds) plugin.getConfig().set("claims.disabled-worlds", oldDisabledWorlds);
     } catch (Throwable cleanup) {
       if (error == null) error = cleanup;
       else error.addSuppressed(cleanup);

@@ -11,6 +11,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.inventory.ItemStack;
@@ -21,7 +22,6 @@ import org.bukkit.inventory.view.AnvilView;
 
 import java.util.Map;
 import java.util.List;
-import java.util.HashMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -38,6 +38,7 @@ public final class AdminOwnerChangeListener implements Listener {
     }
 
     private void open(Player player, UUID landId) {
+        if (!player.hasPermission("landward.admin")) return;
         OwnerChangeAnvilHolder holder = new OwnerChangeAnvilHolder(landId);
         String locale = plugin.localeService().localeFor(player);
         AnvilView view = NativeAnvilInput.create(player,
@@ -52,6 +53,7 @@ public final class AdminOwnerChangeListener implements Listener {
         input.setItemMeta(meta);
         anvil.setItem(0, input);
         player.openInventory(view);
+        if (!anvil.equals(player.getOpenInventory().getTopInventory())) sessions.remove(player.getUniqueId(), holder);
     }
 
     @EventHandler
@@ -59,7 +61,6 @@ public final class AdminOwnerChangeListener implements Listener {
         OwnerChangeAnvilHolder holder = holder(event.getView());
         if (holder == null) return;
         String entered = enteredName(event.getView());
-        holder.setEnteredName(entered);
         if (entered == null || !PLAYER_NAME.matcher(entered).matches()) { event.setResult(null); return; }
         // Keep the typed player name in the native anvil result. An unrelated
         // result label can become Spigot's next rename-text value.
@@ -83,47 +84,53 @@ public final class AdminOwnerChangeListener implements Listener {
         event.setCancelled(true);
         if (event.getRawSlot() != 2) return;
         // Capture the native Anvil text before any close/clear operation. The
-        // PrepareAnvilEvent cache can be stale when the output is rebuilt.
+        // The displayed result is presentation only.
         String name = enteredName(event.getView());
         if (name == null || !PLAYER_NAME.matcher(name).matches()) return;
+        GuiLayout.afterClick(event, player, plugin, () -> submit(player, holder, name));
+    }
+
+    private void submit(Player player, OwnerChangeAnvilHolder holder, String name) {
+        if (!player.hasPermission("landward.admin")) { player.closeInventory(); return; }
         OfflinePlayer target = Bukkit.getOfflinePlayer(name);
         Runnable transfer = () -> {
             if (!player.hasPermission("landward.admin")) return;
-        try {
-            LandManager.TransferResult result = lands.transferOwnership(holder.landId(), target.getUniqueId());
-            String key = switch (result.status()) {
-                case TRANSFERRED -> "admin.owner-changed";
-                case UNCHANGED -> "admin.owner-unchanged";
-                case NEW_OWNER_ALREADY_OWNS_LAND -> "admin.owner-already-owns";
-                case NOT_PLAYER_LAND -> "admin.owner-invalid-land";
-            };
-            player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), key, Map.of("player", name)));
-            if (result.status() == LandManager.TransferStatus.TRANSFERRED) {
-                plugin.syncMapIntegrations();
-                plugin.refreshAnalyticsIntegration();
+            try {
+                LandManager.TransferResult result = lands.transferOwnership(holder.landId(), target.getUniqueId());
+                String key = switch (result.status()) {
+                    case TRANSFERRED -> "admin.owner-changed";
+                    case UNCHANGED -> "admin.owner-unchanged";
+                    case NEW_OWNER_ALREADY_OWNS_LAND -> "admin.owner-already-owns";
+                    case NOT_PLAYER_LAND -> "admin.owner-invalid-land";
+                };
+                player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), key, Map.of("player", name)));
+                if (result.status() == LandManager.TransferStatus.TRANSFERRED) {
+                    plugin.syncMapIntegrations();
+                    plugin.refreshAnalyticsIntegration();
+                }
+            } catch (StorageException exception) {
+                plugin.getLogger().warning("Could not transfer land ownership: " + exception.getMessage());
+                player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));
             }
-        } catch (StorageException exception) {
-            plugin.getLogger().warning("Could not transfer land ownership: " + exception.getMessage());
-            player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));
-        }
-
         };
-        clear(event.getView());
-        holder.setEnteredName(null);
         player.closeInventory();
-        plugin.scheduler().player(player, () -> {
-            if (lands.personalProtections().all().stream().anyMatch(p -> p.landId().equals(holder.landId())))
-                plugin.blockProtectionGui().confirm(player,"transfer-warning",transfer,player::closeInventory);
-            else transfer.run();
-        });
+        if (lands.personalProtections().all().stream().anyMatch(p -> p.landId().equals(holder.landId()))) {
+            plugin.blockProtectionGui().confirm(player, "transfer-warning", transfer, player::closeInventory);
+        } else transfer.run();
     }
 
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
-        if (holder(event.getView()) != null) {
+        OwnerChangeAnvilHolder holder = holder(event.getView());
+        if (holder != null) {
             clear(event.getView());
-            sessions.remove(event.getPlayer().getUniqueId());
+            sessions.remove(event.getPlayer().getUniqueId(), holder);
         }
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent event) {
+        if (holder(event.getView()) != null) event.setCancelled(true);
     }
 
     private OwnerChangeAnvilHolder holder(org.bukkit.inventory.InventoryView view) {
@@ -145,13 +152,10 @@ public final class AdminOwnerChangeListener implements Listener {
     private static final class OwnerChangeAnvilHolder implements InventoryHolder {
         private final UUID landId;
         private Inventory inventory;
-        private String enteredName;
 
         private OwnerChangeAnvilHolder(UUID landId) { this.landId = landId; }
         private UUID landId() { return landId; }
         private void setInventory(Inventory inventory) { this.inventory = inventory; }
-        private void setEnteredName(String enteredName) { this.enteredName = enteredName; }
-        private String enteredName() { return enteredName; }
 
         @Override
         public Inventory getInventory() {

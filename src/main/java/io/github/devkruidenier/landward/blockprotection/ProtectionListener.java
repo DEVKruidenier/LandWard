@@ -36,9 +36,9 @@ public final class ProtectionListener implements Listener {
   }
 
   private boolean mechanical(Block b) {
+    if (!service.enabledIn(b.getWorld())) return false;
     if (service.mechanical(ProtectionBlocks.key(b))) return true;
-    return service.enabled()
-        && plugin.scheduler().ownsBlock(b)
+    return plugin.scheduler().ownsBlock(b)
         && ProtectionBlocks.supported(b.getType())
         && ProtectionBlocks.part(b).unit().stream().anyMatch(service::mechanical);
   }
@@ -58,9 +58,9 @@ public final class ProtectionListener implements Listener {
   }
 
   private boolean denied(Player p, Block b) {
+    if (!service.enabledIn(b.getWorld())) return false;
     if (service.denied(p, ProtectionBlocks.key(b))) return true;
-    return service.enabled()
-        && ProtectionBlocks.supported(b.getType())
+    return ProtectionBlocks.supported(b.getType())
         && ProtectionBlocks.part(b).unit().stream().anyMatch(k -> service.denied(p, k));
   }
 
@@ -79,10 +79,10 @@ public final class ProtectionListener implements Listener {
     if (e.getHand() != EquipmentSlot.HAND
         || e.getAction() != Action.RIGHT_CLICK_BLOCK
         || clicked == null
+        || !service.enabledIn(clicked.getWorld())
         || !plugin.scheduler().ownsBlock(clicked)
         || clicked.getType() == Material.IRON_DOOR
-        || !(clicked.getBlockData() instanceof Door door)
-        || !service.enabled()) return;
+        || !(clicked.getBlockData() instanceof Door door)) return;
 
     var key = ProtectionBlocks.key(clicked);
     var lock = lands.personalProtections().at(key);
@@ -96,7 +96,7 @@ public final class ProtectionListener implements Listener {
         || !(doorPartner(clicked, door).getBlockData() instanceof Door beforePartner)
         || door.isOpen() != beforePartner.isOpen()) return;
     plugin.scheduler().player(player, () -> {
-      if (e.isCancelled() || !service.enabled() || !plugin.scheduler().ownsBlock(clicked)
+      if (e.isCancelled() || !service.enabledIn(clicked.getWorld()) || !plugin.scheduler().ownsBlock(clicked)
           || !lock.equals(lands.personalProtections().at(key)) || !canUseDoor(player, lock)
           || !(clicked.getBlockData() instanceof Door current)
           || !lock.material().equals(clicked.getType().name())) return;
@@ -113,7 +113,7 @@ public final class ProtectionListener implements Listener {
     var lever = event.getClickedBlock();
     if (event.getAction() != Action.RIGHT_CLICK_BLOCK
         || lever == null
-        || !service.enabled()
+        || !service.enabledIn(lever.getWorld())
         || !plugin.scheduler().ownsBlock(lever)
         || lever.getType() != Material.LEVER
         || !(lever.getBlockData() instanceof org.bukkit.block.data.type.Switch before)) return;
@@ -129,7 +129,7 @@ public final class ProtectionListener implements Listener {
             player,
             () -> {
               if (event.isCancelled()
-                  || !service.enabled()
+                  || !service.enabledIn(lever.getWorld())
                   || !plugin.scheduler().ownsBlock(lever)
                   || lever.getType() != Material.LEVER
                   || !lock.equals(lands.personalProtections().at(key))
@@ -289,6 +289,7 @@ public final class ProtectionListener implements Listener {
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void breakBlock(BlockBreakEvent e) {
+    if (!service.enabledIn(e.getBlock().getWorld())) return;
     var key = ProtectionBlocks.key(e.getBlock());
     var network =
         e.getBlock().getType() == Material.HOPPER
@@ -320,8 +321,7 @@ public final class ProtectionListener implements Listener {
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void place(BlockPlaceEvent e) {
-    if (service.enabled()
-        && mechanical(e.getBlockPlaced())
+    if (mechanical(e.getBlockPlaced())
         && !ordinaryPairedBlock(e.getBlockPlaced())
         && !canExtend(e.getPlayer(), e.getBlockPlaced(), mergedLock(e.getBlockPlaced()))) {
       e.setCancelled(true);
@@ -361,7 +361,8 @@ public final class ProtectionListener implements Listener {
   public void placed(BlockPlaceEvent e) {
     var b = e.getBlockPlaced();
     var key = ProtectionBlocks.key(b);
-    var merged = service.enabled() ? mergedLock(b) : null;
+    boolean active = service.enabledIn(b.getWorld());
+    var merged = active ? mergedLock(b) : null;
     if (canExtend(e.getPlayer(), b, merged)) {
       var shape = (org.bukkit.block.data.type.Chest) b.getBlockData();
       service.expandChest(
@@ -377,19 +378,23 @@ public final class ProtectionListener implements Listener {
       return;
     }
     if (!ProtectionBlocks.supported(b.getType()) && b.getType() != Material.HOPPER) {
-      if (lands.personalProtections().at(key) != null
-          || lands.personalProtections().placement(key) != null)
+      if (service.tracked(key))
         service.observe(List.of(), List.of(key), null);
       return;
     }
-    if (!service.enabled() && b.getBlockData() instanceof org.bukkit.block.data.type.Chest) {
-      var stale = new ArrayList<BlockKey>();
+    List<BlockKey> stale = active ? List.of() : new ArrayList<>();
+    if (!active && b.getBlockData() instanceof org.bukkit.block.data.type.Chest) {
       for (var part : ProtectionBlocks.part(b).unit())
         if (lands.personalProtections().at(part) != null) stale.add(part);
-      if (!stale.isEmpty()) service.observe(List.of(), stale, null);
     }
     var land = lands.landAt(key.chunk()).orElse(null);
-    if (land == null || !lands.personalMember(land.id(), e.getPlayer().getUniqueId())) return;
+    if (land == null || !lands.personalMember(land.id(), e.getPlayer().getUniqueId())) {
+      if (!active) {
+        if (service.tracked(key) && !stale.contains(key)) stale.add(key);
+        if (!stale.isEmpty()) service.observe(List.of(), stale, null);
+      }
+      return;
+    }
     var positions = new ArrayList<BlockKey>();
     positions.add(key);
     if (b.getBlockData() instanceof Door door)
@@ -412,13 +417,13 @@ public final class ProtectionListener implements Listener {
     var p = e.getPlayer();
     var actor = service.actor(p);
     if (ProtectionBlocks.supported(b.getType())
-        && service.enabled()
+        && active
         && plugin.getConfig().getBoolean("block-protection.auto-protect", false)
         && actor.create())
       service.automatic(
           p, actor, land.id(), b.getType().name(), ProtectionBlocks.part(b).unit(), data);
-    else if (isPairedBlock(b)) service.observePairedBlock(data, List.of());
-    else service.observe(data, List.of(), null);
+    else if (isPairedBlock(b) && stale.isEmpty()) service.observePairedBlock(data, List.of());
+    else service.observe(data, stale, null);
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -426,11 +431,13 @@ public final class ProtectionListener implements Listener {
     var b = e.getBlock();
     var key = ProtectionBlocks.key(b);
     var p = lands.personalProtections().at(key);
-    if (service.enabled() && p != null && b.getBlockData() instanceof Door) {
+    boolean active = service.enabledIn(b.getWorld());
+    if (!active) revalidateNeighbors(b);
+    if (active && p != null && b.getBlockData() instanceof Door) {
       if (canBreakOwnLock(e, p)) completeDoorBreak(e, p);
       return;
     }
-    if (service.enabled()
+    if (active
         && p != null
         && p.storage()
         && p.owner().equals(e.getPlayer().getUniqueId())) {
@@ -450,7 +457,7 @@ public final class ProtectionListener implements Listener {
     if (p != null
         || keys.stream()
             .anyMatch(
-                k -> lands.personalProtections().placement(k) != null || service.metadataOnly(k))) {
+                service::tracked)) {
       if (p == null && isPairedBlock(b)) service.observePairedBlock(List.of(), keys);
       else service.observe(List.of(), keys, null);
     }
@@ -476,14 +483,15 @@ public final class ProtectionListener implements Listener {
               if (event.isCancelled()
                   || block.getType().name().equals(lock.material())
                   || lands.personalProtections().get(lock.id()) == null) return false;
-              for (var part : unit) {
-                if (part.equals(key)) continue;
-                var other = block.getWorld().getBlockAt(part.x(), part.y(), part.z());
-                if (other.getType().name().equals(lock.material())
-                    && Set.copyOf(ProtectionBlocks.part(other).unit()).equals(unit)) {
-                  // Some servers suppress the neighbour update. This half must not drop a second
-                  // item.
-                  other.setType(Material.AIR, false);
+              if (service.enabledIn(block.getWorld())) {
+                for (var part : unit) {
+                  if (part.equals(key)) continue;
+                  var other = block.getWorld().getBlockAt(part.x(), part.y(), part.z());
+                  if (other.getType().name().equals(lock.material())
+                      && Set.copyOf(ProtectionBlocks.part(other).unit()).equals(unit)) {
+                    // Some servers suppress the neighbour update. This half must not drop a second item.
+                    other.setType(Material.AIR, false);
+                  }
                 }
               }
               service.observe(List.of(), lock.blocks(), null);
@@ -530,6 +538,7 @@ public final class ProtectionListener implements Listener {
   private Set<UUID> owners(Inventory inventory) {
     var result = new HashSet<UUID>();
     for (var b : keys(inventory)) {
+      if (!service.enabledAt(b)) continue;
       if (service.uncertain(b)) return null;
       var p = lands.personalProtections().at(b);
       if (p != null) result.add(p.owner());
@@ -553,7 +562,7 @@ public final class ProtectionListener implements Listener {
   private UUID hopperOwner(Inventory inventory) {
     if (!(inventory.getHolder() instanceof Hopper)) return null;
     var positions = keys(inventory);
-    if (positions.size() != 1) return null;
+    if (positions.size() != 1 || !service.enabledAt(positions.getFirst())) return null;
     var p = lands.personalProtections().placement(positions.getFirst());
     return p != null
             && p.material().equals("HOPPER")
@@ -593,26 +602,32 @@ public final class ProtectionListener implements Listener {
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void entityExplosion(EntityExplodeEvent e) {
-    explode(e.blockList());
+    e.blockList().removeIf(b -> mechanical(b) || nearSupportedLock(b));
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void blockExplosion(BlockExplodeEvent e) {
-    explode(e.blockList());
+    e.blockList().removeIf(b -> mechanical(b) || nearSupportedLock(b));
   }
 
-  private void explode(List<Block> blocks) {
-    if (service.enabled()) blocks.removeIf(b -> mechanical(b) || nearSupportedLock(b));
-    else {
-      var stale =
-          blocks.stream()
-              .map(ProtectionBlocks::key)
-              .filter(b ->
-                  lands.personalProtections().at(b) != null
-                      || lands.personalProtections().placement(b) != null)
-              .toList();
-      if (!stale.isEmpty()) service.observe(List.of(), stale, null);
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void entityExploded(EntityExplodeEvent e) {
+    exploded(e.blockList());
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void blockExploded(BlockExplodeEvent e) {
+    exploded(e.blockList());
+  }
+
+  private void exploded(List<Block> blocks) {
+    var changed = new ArrayList<BlockKey>();
+    for (var block : blocks) {
+      var key = ProtectionBlocks.key(block);
+      if (service.tracked(key)) changed.add(key);
+      if (!service.enabledIn(block.getWorld())) revalidateNeighbors(block);
     }
+    if (!changed.isEmpty()) service.observe(List.of(), changed, null);
   }
 
   /**
@@ -629,6 +644,7 @@ public final class ProtectionListener implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void physics(BlockPhysicsEvent e) {
     var block = e.getBlock();
+    if (!service.enabledIn(block.getWorld())) return;
     var key = ProtectionBlocks.key(block);
     var doorBreak = doorBreaks.get(key);
     var lock = lands.personalProtections().at(key);
@@ -712,12 +728,26 @@ public final class ProtectionListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void moved(BlockPistonExtendEvent e) {
-    if (!service.enabled()) e.getBlocks().forEach(this::invalidateDestroyed);
+    if (!service.enabledIn(e.getBlock().getWorld())) observePiston(e.getBlocks(), e.getDirection());
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void pulled(BlockPistonRetractEvent e) {
-    if (!service.enabled()) e.getBlocks().forEach(this::invalidateDestroyed);
+    if (!service.enabledIn(e.getBlock().getWorld())) observePiston(e.getBlocks(), e.getDirection());
+  }
+
+  private void observePiston(List<Block> blocks, BlockFace direction) {
+    var changed = new LinkedHashSet<BlockKey>();
+    for (var block : blocks) {
+      var destination = block.getRelative(direction);
+      var sourceKey = ProtectionBlocks.key(block);
+      var destinationKey = ProtectionBlocks.key(destination);
+      if (service.tracked(sourceKey)) changed.add(sourceKey);
+      if (service.tracked(destinationKey)) changed.add(destinationKey);
+      revalidateNeighbors(block);
+      revalidateNeighbors(destination);
+    }
+    if (!changed.isEmpty()) service.observe(List.of(), List.copyOf(changed), null);
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -732,17 +762,35 @@ public final class ProtectionListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void flowed(BlockFromToEvent e) {
-    revalidateLater(e.getToBlock());
+    revalidateChanged(e.getToBlock());
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void faded(BlockFadeEvent e) {
-    revalidateLater(e.getBlock());
+    revalidateChanged(e.getBlock());
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void formed(BlockFormEvent e) {
-    revalidateLater(e.getBlock());
+    revalidateChanged(e.getBlock());
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void physicsObserved(BlockPhysicsEvent e) {
+    if (!service.enabledIn(e.getBlock().getWorld())) revalidateLater(e.getBlock());
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void dispensed(BlockDispenseEvent e) {
+    if (!service.enabledIn(e.getBlock().getWorld())
+        && e.getBlock().getBlockData() instanceof org.bukkit.block.data.Directional directional)
+      revalidateChanged(e.getBlock().getRelative(directional.getFacing()));
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void bucketEmptied(PlayerBucketEmptyEvent e) {
+    var target = e.getBlockClicked().getRelative(e.getBlockFace());
+    if (!service.enabledIn(target.getWorld())) revalidateChanged(target);
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -758,7 +806,10 @@ public final class ProtectionListener implements Listener {
   }
 
   private void revalidateLater(Block block) {
-    var key = ProtectionBlocks.key(block);
+    revalidateLater(block.getWorld(), ProtectionBlocks.key(block));
+  }
+
+  private void revalidateLater(World world, BlockKey key) {
     var lock = lands.personalProtections().at(key);
     var placed = lands.personalProtections().placement(key);
     if (lock == null && placed == null) return;
@@ -766,29 +817,44 @@ public final class ProtectionListener implements Listener {
     plugin
         .scheduler()
         .atChunk(
-            block.getWorld(),
+            world,
             key.x() >> 4,
             key.z() >> 4,
             () -> {
+              if (!Objects.equals(lock, lands.personalProtections().at(key))
+                  || !Objects.equals(placed, lands.personalProtections().placement(key)))
+                return false;
+              var block = world.getBlockAt(key.x(), key.y(), key.z());
               if (!block.getType().name().equals(material)
                   || lock != null
                       && ProtectionBlocks.supported(block.getType())
                       && !Set.copyOf(ProtectionBlocks.part(block).unit())
                           .equals(Set.copyOf(lock.blocks())))
-                service.observe(List.of(), List.of(key), null);
+                service.observeInvalidBlock(key, lock, placed);
               return true;
             });
   }
 
   private void invalidateDestroyed(Block b) {
     var k = ProtectionBlocks.key(b);
-    if (lands.personalProtections().at(k) != null
-        || lands.personalProtections().placement(k) != null)
-      service.observe(List.of(), List.of(k), null);
+    if (service.tracked(k)) service.observe(List.of(), List.of(k), null);
+    if (!service.enabledIn(b.getWorld())) revalidateNeighbors(b);
+  }
+
+  private void revalidateChanged(Block block) {
+    revalidateLater(block);
+    if (!service.enabledIn(block.getWorld())) revalidateNeighbors(block);
+  }
+
+  private void revalidateNeighbors(Block block) {
+    var key = ProtectionBlocks.key(block);
+    for (var face : DIRECT_NEIGHBORS)
+      revalidateLater(block.getWorld(), new BlockKey(
+          key.world(), key.x() + face.getModX(), key.y() + face.getModY(), key.z() + face.getModZ()));
   }
 
   private boolean nearSupportedLock(Block support) {
-    if (!service.enabled()) return false;
+    if (!service.enabledIn(support.getWorld())) return false;
     // Removing the block beneath a door can destroy both halves without a BlockBreakEvent for the
     // door.
     var above =
@@ -854,11 +920,17 @@ public final class ProtectionListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void spreadObserved(BlockSpreadEvent e) {
-    revalidateLater(e.getBlock());
+    revalidateChanged(e.getBlock());
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void structureObserved(org.bukkit.event.world.StructureGrowEvent e) {
-    e.getBlocks().forEach(b -> revalidateLater(b.getBlock()));
+    e.getBlocks().forEach(b -> revalidateChanged(b.getBlock()));
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void fertilized(BlockFertilizeEvent e) {
+    if (!service.enabledIn(e.getBlock().getWorld()))
+      e.getBlocks().forEach(b -> revalidateChanged(b.getBlock()));
   }
 }

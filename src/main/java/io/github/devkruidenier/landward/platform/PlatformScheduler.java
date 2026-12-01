@@ -67,15 +67,23 @@ public final class PlatformScheduler implements AutoCloseable {
             if (closed || result.isDone()) return;
             try { result.complete(action.get()); } catch (Throwable error) { result.completeExceptionally(error); }
         };
-        if (!folia) {
-            global(() -> {
-                if (!world.isChunkLoaded(x, z) && !(world.isChunkGenerated(x, z) && world.loadChunk(x, z, false)))
-                    result.completeExceptionally(new IllegalStateException("Destination chunk does not exist"));
-                else run.run();
-            });
-        } else {
-            try { Folia.atChunk(plugin, world, x, z, run, result); }
-            catch (RuntimeException error) { result.completeExceptionally(error); }
+        try {
+            if (folia) {
+                Folia.atChunk(plugin, world, x, z, run, result);
+            } else {
+                global(() -> {
+                    if (closed || result.isDone()) return;
+                    try {
+                        if (!world.isChunkLoaded(x, z) && !(world.isChunkGenerated(x, z) && world.loadChunk(x, z, false)))
+                            result.completeExceptionally(new IllegalStateException("Destination chunk does not exist"));
+                        else run.run();
+                    } catch (RuntimeException error) {
+                        result.completeExceptionally(error);
+                    }
+                });
+            }
+        } catch (RuntimeException error) {
+            result.completeExceptionally(error);
         }
         return result;
     }

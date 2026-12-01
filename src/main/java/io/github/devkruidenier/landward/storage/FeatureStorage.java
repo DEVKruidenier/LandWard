@@ -8,11 +8,13 @@ import java.util.*;
 public final class FeatureStorage {
     private FeatureStorage() {}
     public static void initialize(Connection connection) throws SQLException {
-        String suffix = connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT).contains("sqlite")
-                ? "" : " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+        boolean sqlite = connection.getMetaData().getDatabaseProductName().equalsIgnoreCase("SQLite");
+        String suffix = sqlite ? "" : " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         try (var statement = connection.createStatement()) {
             statement.execute("CREATE TABLE IF NOT EXISTS land_environment (land_id CHAR(36) PRIMARY KEY, allowed_rules VARCHAR(1000) NOT NULL, FOREIGN KEY (land_id) REFERENCES lands(id) ON DELETE CASCADE)" + suffix);
             statement.execute("CREATE TABLE IF NOT EXISTS land_warps (id CHAR(36) PRIMARY KEY, land_id CHAR(36) NOT NULL, name VARCHAR(96) NOT NULL, world_uuid CHAR(36) NOT NULL, x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, yaw FLOAT NOT NULL, pitch FLOAT NOT NULL, FOREIGN KEY (land_id) REFERENCES lands(id) ON DELETE CASCADE)" + suffix);
+            // InnoDB creates the foreign-key index automatically; SQLite does not.
+            if (sqlite) statement.execute("CREATE INDEX IF NOT EXISTS idx_land_warps_land_id ON land_warps(land_id)");
         }
     }
     public static List<LandFeatures> load(Connection connection) throws SQLException {

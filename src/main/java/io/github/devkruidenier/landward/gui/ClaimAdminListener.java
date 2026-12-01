@@ -11,6 +11,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.Inventory;
 
 import java.util.UUID;
 
@@ -23,12 +24,19 @@ public final class ClaimAdminListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof ClaimAdminHolder holder)) return;
+        Inventory inventory = event.getView().getTopInventory();
+        if (!(inventory.getHolder() instanceof ClaimAdminHolder holder)) return;
         event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player) || event.getRawSlot() < 0 || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
+        int rawSlot = event.getRawSlot();
+        if (!(event.getWhoClicked() instanceof Player player) || rawSlot < 0 || rawSlot >= inventory.getSize()) return;
+        if (GuiLayout.action(inventory, rawSlot) == -1) return;
+        GuiLayout.afterClick(event, player, plugin, () -> handleClick(player, holder, inventory, rawSlot));
+    }
+
+    private void handleClick(Player player, ClaimAdminHolder holder, Inventory inventory, int rawSlot) {
         if (!player.hasPermission("landward.admin")) { player.closeInventory(); return; }
-        if (GuiLayout.navigation(event)) return;
-        int slot = GuiLayout.action(event.getView().getTopInventory(), event.getRawSlot());
+        if (GuiLayout.navigation(player, inventory, rawSlot)) return;
+        int slot = GuiLayout.action(inventory, rawSlot);
         if (slot < 0) return;
         ClaimAdminGui gui = new ClaimAdminGui(plugin, lands);
         if (holder.screen() == ClaimAdminHolder.Screen.MAIN) {
@@ -41,11 +49,14 @@ public final class ClaimAdminListener implements Listener {
             }
             else if (slot == 15) {
                 plugin.scheduler().global(() -> {
-                    plugin.reloadLandWard();
+                    boolean reloaded = plugin.reloadLandWard();
                     plugin.scheduler().player(player, () -> {
-                        player.sendMessage(ChatColor.GOLD + "LandWard " + ChatColor.DARK_GRAY + "» " + ChatColor.GREEN
-                                + plugin.localeService().message(plugin.localeService().localeFor(player), "general.reloaded"));
-                        gui.openMain(player);
+                        if (!player.hasPermission("landward.admin")) return;
+                        player.sendMessage(ChatColor.GOLD + "LandWard " + ChatColor.DARK_GRAY + "» "
+                                + (reloaded ? ChatColor.GREEN : ChatColor.RED)
+                                + plugin.localeService().message(plugin.localeService().localeFor(player),
+                                        reloaded ? "general.reloaded" : "general.reload-failed"));
+                        if (inventory.equals(player.getOpenInventory().getTopInventory())) gui.openMain(player);
                     });
                 });
             }
@@ -87,9 +98,7 @@ public final class ClaimAdminListener implements Listener {
             UUID landId = holder.selectedLandId();
             if (slot == 11 && landId != null) {
                 try {
-                    var land = lands.land(landId).filter(value -> !lands.isAdministrative(value)).orElse(null);
-                    if (land != null) {
-                        lands.deleteOwnedLand(land.ownerId());
+                    if (lands.deletePlayerLandById(landId).isPresent()) {
                         plugin.syncMapIntegrations();
                         plugin.refreshAnalyticsIntegration();
                     }
@@ -101,11 +110,12 @@ public final class ClaimAdminListener implements Listener {
             return;
         }
         if (holder.screen() == ClaimAdminHolder.Screen.ADMIN_LAND_DELETE_CONFIRM) {
-            if (slot == 11) {
+            if (slot == 11 && holder.selectedLandId() != null) {
                 try {
-                    lands.deleteAdministrativeLand();
-                    plugin.syncMapIntegrations();
-                    plugin.refreshAnalyticsIntegration();
+                    if (lands.deleteAdministrativeLand(holder.selectedLandId()).isPresent()) {
+                        plugin.syncMapIntegrations();
+                        plugin.refreshAnalyticsIntegration();
+                    }
                 } catch (io.github.devkruidenier.landward.storage.StorageException exception) {
                     player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));
                 }

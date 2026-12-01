@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** In-game member management: select members, toggle rights and remove them. */
 public final class LandManagementGui {
@@ -95,7 +96,7 @@ public final class LandManagementGui {
                     message(player, "gui.management-owner", Map.of("name", name(player, land.ownerId()))),
                     message(player, "gui.management-claimed-chunks", Map.of("count", landManager.claimCount(land.id()))),
                     message(player, "gui.hint-select-land")
-            )), key -> holder.playersBySlot().put(key, land.id()));
+            )), key -> holder.playersBySlot().put(key, land.id()), () -> landManager.canUseWarps(player.getUniqueId(), land.id()));
             slot++;
         }
         inventory.setItem(53, item(Material.ARROW, message(player, "gui.management-back"), NamedTextColor.YELLOW, List.of()));
@@ -135,6 +136,7 @@ public final class LandManagementGui {
         Land land = optionalLand.get();
         LandManagementHolder holder = holder(LandManagementHolder.Screen.LAND_DELETE_CONFIRM, null,
                 message(player, "gui.management-delete-land-title"), COMPACT_SIZE);
+        holder.selectedLandId(land.id());
         Inventory inventory = holder.getInventory();
         inventory.setItem(11, item(Material.HOPPER, message(player, "gui.management-delete-land-confirm"), NamedTextColor.GREEN,
                 List.of(message(player, "gui.management-delete-land-warning", Map.of("name", land.name())))));
@@ -189,15 +191,16 @@ public final class LandManagementGui {
         LandManagementHolder holder = holder(LandManagementHolder.Screen.ADD_MEMBERS, null, message(player, "gui.management-add-title"), LARGE_SIZE);
         Inventory inventory = holder.getInventory();
         GuiLayout.Entries entries = new GuiLayout.Entries();
-        int slot = 0;
-        for (Player target : Bukkit.getOnlinePlayers().stream().sorted(java.util.Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList()) {
-            if (target.getUniqueId().equals(player.getUniqueId()) || landManager.ownedBy(player.getUniqueId()).isEmpty()) continue;
-            Land land = landManager.ownedBy(player.getUniqueId()).orElseThrow();
-            if (landManager.members(land.id()).stream().anyMatch(member -> member.playerId().equals(target.getUniqueId()))) continue;
-
-
-            entries.add(() -> playerHead(target.getUniqueId(), target.getName(), message(player, "gui.management-add-player")), key -> holder.playersBySlot().put(key, target.getUniqueId()));
-            slot++;
+        var land = landManager.ownedBy(player.getUniqueId());
+        if (land.isPresent()) {
+            var members = landManager.members(land.get().id()).stream().map(LandMember::playerId).collect(Collectors.toSet());
+            for (Player target : Bukkit.getOnlinePlayers().stream().sorted(java.util.Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER)).toList()) {
+                UUID targetId = target.getUniqueId();
+                if (targetId.equals(player.getUniqueId()) || members.contains(targetId)) continue;
+                String targetName = target.getName();
+                entries.add(() -> playerHead(targetId, targetName, message(player, "gui.management-add-player")),
+                        key -> holder.playersBySlot().put(key, targetId));
+            }
         }
         inventory.setItem(53, item(Material.ARROW, message(player, "gui.management-back"), NamedTextColor.YELLOW, List.of()));
         entries.open(player, inventory, plugin);

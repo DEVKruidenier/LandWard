@@ -6,6 +6,7 @@ import io.github.devkruidenier.landward.storage.migration.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.time.Instant;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,6 +47,52 @@ class FeaturePersistenceTest {
             assertEquals(land, snapshot.lands().getFirst().id()); assertTrue(snapshot.features().isEmpty());
             if (version >= 2) assertFalse(snapshot.lands().getFirst().memberPermissions().containers());
             if (version >= 3) assertFalse(snapshot.lands().getFirst().protectionSettings().doors());
+        }
+    }
+
+    @Test void upgradesExistingSqliteLandColumnsWithoutReplacingSavedRights() throws Exception {
+        Path database = directory.resolve("legacy.db");
+        UUID land = UUID.randomUUID();
+        createLegacySqlite(database, land, false);
+
+        try (var storage = new SqliteLandStorage(database)) {
+            storage.initialize();
+            storage.initialize();
+            Land upgraded = storage.load().lands().getFirst();
+            assertEquals(land, upgraded.id());
+            assertEquals("Legacy", upgraded.name());
+            assertEquals(new MemberPermissions(true, false, true), upgraded.memberPermissions());
+            assertEquals(LandProtectionSettings.DEFAULT, upgraded.protectionSettings());
+        }
+    }
+
+    @Test void rollsBackSqliteSchemaUpgradeIfLaterInitializationFails() throws Exception {
+        Path database = directory.resolve("incompatible-legacy.db");
+        createLegacySqlite(database, UUID.randomUUID(), true);
+
+        try (var storage = new SqliteLandStorage(database)) {
+            assertThrows(StorageException.class, storage::initialize);
+        }
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement();
+             var columns = statement.executeQuery("PRAGMA table_info(lands)")) {
+            var actual = new ArrayList<String>();
+            while (columns.next()) actual.add(columns.getString("name"));
+            assertEquals(List.of("id", "owner_uuid", "name", "created_at", "member_containers"), actual);
+        }
+    }
+
+    private static void createLegacySqlite(Path database, UUID land, boolean conflictingView) throws Exception {
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE lands (id TEXT PRIMARY KEY, owner_uuid TEXT NOT NULL UNIQUE, "
+                    + "name TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, member_containers INTEGER NOT NULL)");
+            if (conflictingView) statement.execute("CREATE VIEW block_placements AS SELECT id FROM lands");
+            try (var insert = connection.prepareStatement("INSERT INTO lands VALUES (?, ?, 'Legacy', 1000, 0)")) {
+                insert.setString(1, land.toString());
+                insert.setString(2, UUID.randomUUID().toString());
+                insert.executeUpdate();
+            }
         }
     }
 }

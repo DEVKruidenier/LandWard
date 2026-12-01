@@ -69,12 +69,20 @@ public final class FeatureServerProbe extends JavaPlugin {
                     // package-private GUI state without exposing production test APIs.
                     var target = (LandWardPlugin)Bukkit.getPluginManager().getPlugin("LandWard");
                     String name = "io.github.devkruidenier.landward.gui.ChunkMapServerProbe";
+                    var lookup = java.lang.invoke.MethodHandles.privateLookupIn(io.github.devkruidenier.landward.gui.LandMapGui.class,
+                            java.lang.invoke.MethodHandles.lookup());
                     Class<?> probe;
                     try (var bytes = getResource(name.replace('.', '/') + ".class")) {
-                        probe = java.lang.invoke.MethodHandles.privateLookupIn(io.github.devkruidenier.landward.gui.LandMapGui.class,
-                                java.lang.invoke.MethodHandles.lookup()).defineClass(bytes.readAllBytes());
+                        probe = lookup.defineClass(bytes.readAllBytes());
                     }
-                    getLogger().info("MAP-PROBE-PASS assertions=" + probe.getMethod("run", LandWardPlugin.class).invoke(null, target));
+                    try (var bytes = getResource(name.replace('.', '/') + "$Steps.class")) {
+                        lookup.defineClass(bytes.readAllBytes());
+                    }
+                    var result = (java.util.concurrent.CompletableFuture<?>) probe.getMethod("run", LandWardPlugin.class).invoke(null, target);
+                    result.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS).whenComplete((count, error) -> {
+                        if (error == null) getLogger().info("MAP-PROBE-PASS assertions=" + count);
+                        else getLogger().log(java.util.logging.Level.SEVERE, "MAP-PROBE-FAIL", error);
+                    });
                 }
                 catch (Throwable error) { getLogger().log(java.util.logging.Level.SEVERE, "MAP-PROBE-FAIL", error); }
                 return true;
@@ -228,7 +236,7 @@ public final class FeatureServerProbe extends JavaPlugin {
     }
     private void verifyIndoorDestinations(LandWardPlugin plugin, LandManager lands, World world) throws Exception {
         var type=Class.forName("io.github.devkruidenier.landward.gui.WarpSafety",true,plugin.getClass().getClassLoader());
-        var safe=type.getDeclaredMethod("inspect",World.class,LandWarp.class,int.class,int.class,int.class,int.class);safe.setAccessible(true);
+        var safe=type.getDeclaredMethod("inspect",World.class,LandWarp.class,double.class,int.class,int.class,int.class,int.class);safe.setAccessible(true);
         int x = 16004, y = 100, z = 16004;
         var previous = new LinkedHashMap<Block, org.bukkit.block.data.BlockData>();
         for (int dx = -1; dx <= 1; dx++) for (int dy = -2; dy <= 3; dy++) for (int dz = -1; dz <= 1; dz++) {
@@ -254,7 +262,7 @@ public final class FeatureServerProbe extends JavaPlugin {
         } finally { previous.forEach((block, data) -> block.setBlockData(data, false)); }
     }
     private boolean inspect(java.lang.reflect.Method method,World world,LandWarp warp,int x,int z) throws Exception {
-        Object part=method.invoke(null,world,warp,x,x,z,z);
+        Object part=method.invoke(null,world,warp,warp.y(),x,x,z,z);
         var clear=part.getClass().getDeclaredMethod("clear");clear.setAccessible(true);
         var supported=part.getClass().getDeclaredMethod("supported");supported.setAccessible(true);
         return (boolean)clear.invoke(part) && (boolean)supported.invoke(part);

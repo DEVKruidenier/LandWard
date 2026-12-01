@@ -23,6 +23,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class StorageMigrationServiceTest {
@@ -139,6 +140,31 @@ class StorageMigrationServiceTest {
         StorageMigrationService service = new StorageMigrationService(directory.resolve("backups"));
         assertThrows(StorageException.class, () -> service.migrate(new TypedStorage(source, "SQLITE"), new TypedStorage(target, "MYSQL")));
         assertEquals(1, target.load().lands().size());
+    }
+
+    @Test
+    void preservesEarlierVerifiedBackupWhenTwoMaintenanceRunsShareTheSameTimestamp() throws Exception {
+        try (var target = new SqliteLandStorage(directory.resolve("clear-target.db"))) {
+            target.initialize();
+            var backups = new StorageSnapshotBackup();
+            var service = new StorageMigrationService(directory.resolve("clear-backups"), backups,
+                    Clock.fixed(Instant.parse("2026-11-05T12:00:00Z"), ZoneOffset.UTC));
+            Land first = new Land(UUID.randomUUID(), UUID.randomUUID(), "Before first clear", Instant.EPOCH,
+                    MemberPermissions.FULL, LandProtectionSettings.DEFAULT);
+            target.insertLand(first);
+            var firstClear = service.clear(target);
+
+            Land second = new Land(UUID.randomUUID(), UUID.randomUUID(), "Before second clear", Instant.EPOCH,
+                    MemberPermissions.FULL, LandProtectionSettings.DEFAULT);
+            target.insertLand(second);
+            var secondClear = service.clear(target);
+
+            assertNotEquals(firstClear.backup(), secondClear.backup());
+            assertEquals(first, backups.read(firstClear.backup()).lands().getFirst());
+            assertEquals(second, backups.read(secondClear.backup()).lands().getFirst());
+            assertThrows(StorageException.class, () -> backups.write(firstClear.backup(), target.load()));
+            assertEquals(first, backups.read(firstClear.backup()).lands().getFirst());
+        }
     }
 
     private static class TypedStorage implements LandStorage {

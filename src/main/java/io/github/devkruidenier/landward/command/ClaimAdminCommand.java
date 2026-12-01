@@ -38,8 +38,8 @@ public final class ClaimAdminCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
             plugin.scheduler().global(() -> {
-                plugin.reloadLandWard();
-                plugin.scheduler().sender(sender, () -> sender.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(sender), "general.reloaded")));
+                String key = plugin.reloadLandWard() ? "general.reloaded" : "general.reload-failed";
+                plugin.scheduler().sender(sender, () -> sender.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(sender), key)));
             });
             return true;
         }
@@ -79,6 +79,10 @@ public final class ClaimAdminCommand implements CommandExecutor, TabCompleter {
                 || !(args[2].equalsIgnoreCase("sqlite") || args[2].equalsIgnoreCase("mysql"))
                 || (args[1].equalsIgnoreCase("clear") && (args.length != 4 || !args[3].equalsIgnoreCase("confirm")))) {
             sender.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(sender), "admin.storage-usage"));
+            return;
+        }
+        if (args[1].equalsIgnoreCase("clear") && plugin.storage().type().equalsIgnoreCase(args[2])) {
+            sender.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(sender), "admin.migration-same-type"));
             return;
         }
         if (args[1].equalsIgnoreCase("clear")

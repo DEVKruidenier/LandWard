@@ -13,7 +13,7 @@ language:
   console: en_US
   # When true, use each player's Minecraft client language if LandWard ships that locale.
   use-client-locale: true
-  # Safe fallback used when a requested translation key or locale is unavailable.
+  # Retained for older configurations. Missing translation keys always fall back to en_US.
   fallback: en_US
 
 placeholders:
@@ -31,7 +31,8 @@ placeholders:
 storage:
   # Migration failures report the failed phase, differing record/field and backup status.
   # A matching imported target can be reused; a different target is never overwritten.
-  # Storage backend: sqlite stores locally; mysql stores claims in a shared MySQL/MariaDB database.
+  # Storage backend: sqlite stores locally; mysql stores claims in a MySQL/MariaDB database.
+  # Use a separate database for each active LandWard server. Claim caches are local to the server.
   type: sqlite
   mysql:
     # Database server hostname or IP address. Used only when storage.type is mysql.
@@ -44,7 +45,8 @@ storage:
     username: minecraft
     # Password for the database account. Keep this file private and never commit real credentials.
     password: change-me
-    # Enable TLS for the MySQL connection when the database server is configured for it.
+    # Require TLS for MySQL/MariaDB when true. The connection fails if TLS is unavailable.
+    # This option does not verify the database server's certificate or hostname.
     ssl: false
     # Maximum number of reusable database connections. Increase only for large networks.
     pool-size: 10
@@ -79,11 +81,12 @@ claims:
   map-navigation-limit: 30
   # Require every new chunk claim to share a horizontal edge with an existing chunk of the same land.
   require-adjacent-chunks: true
-  # Maximum lands a player can own. LandWard is designed around one owned land per player.
+  # Retained for older configurations. LandWard allows one owned land per player.
   maximum-lands-per-player: 1
   # Maximum chunks in one land. Set to -1 for unlimited chunks.
   maximum-chunks-per-land: 25
-  # World names where LandWard is fully inactive. Every other world is active.
+  # World names where LandWard protection is inactive, including personal locks.
+  # Existing valid locks are retained and apply again when the world is enabled.
   # Example world: LandWard is disabled in this world until you remove it from this list.
   disabled-worlds:
     - myworld
@@ -156,7 +159,7 @@ admin-claims:
     allow-passive-mob-kills: true
     # Allow opening chests, Ender Chests and compatible crate inventories in administrative claims.
     allow-containers: false
-    # Allow using doors and trapdoors in administrative claims.
+    # Allow using doors, trapdoors and fence gates in administrative claims.
     allow-doors: false
     # Allow using signs, buttons and levers in administrative claims.
     allow-interactions: false
@@ -251,7 +254,8 @@ integrations:
 block-protection:
   # Set enabled to true to allow players to create personal block locks.
   # Container and door permissions still apply to lock owners and shared members.
-  # Disabling personal locks preserves them and leaves normal land rights active.
+  # Turning off this option preserves valid locks and leaves ordinary land rights active.
+  # The world's own LandWard switch also controls personal lock enforcement.
   # Supports chests (including copper variants), barrels, shulkers, doors,
   # trapdoors, gates, levers and buttons. Ordinary land permissions still apply.
   # Owners may expand their protected chests or break their own protected storage;

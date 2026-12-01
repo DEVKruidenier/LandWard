@@ -1,18 +1,16 @@
 package io.github.devkruidenier.landward.locale;
 
 import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 
-import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,57 +20,48 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class LocaleCatalogParityTest {
 
     private static final List<String> LOCALES = LocaleCatalog.LOCALES;
-    private static final Pattern KEY = Pattern.compile("^(\\s*)([A-Za-z0-9_-]+):(?:\\s+.+)?$");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{[A-Za-z0-9_-]+}");
 
     @Test
-    void everyBundledCatalogMatchesTheEnglishMessageKeys() {
-        Set<String> english = keys("en_US");
+    void everyBundledCatalogMatchesEnglishKeysAndPlaceholders() throws Exception {
+        Map<String, String> english = messages("en_US");
         for (String locale : LOCALES) {
-            Set<String> translated = keys(locale);
-            assertEquals(english, translated,
+            Map<String, String> translated = messages(locale);
+            assertEquals(english.keySet(), translated.keySet(),
                     "Language catalog keys must exactly match English: " + locale);
+            english.forEach((key, text) -> assertEquals(placeholders(text), placeholders(translated.get(key)),
+                    "Placeholder mismatch: " + locale + " " + key));
         }
     }
 
-    @Test
-    void everyBundledCatalogIsValidYaml() {
-        Yaml yaml = new Yaml();
-        for (String locale : LOCALES) {
-            InputStream resource = getClass().getClassLoader().getResourceAsStream("lang/" + locale + ".yml");
-            if (resource == null) throw new IllegalStateException("Missing bundled language: " + locale);
-            try (InputStream input = resource) {
-                Object document = yaml.load(new InputStreamReader(input, StandardCharsets.UTF_8));
-                assertTrue(document instanceof Map<?, ?>, "Language catalog is not a YAML mapping: " + locale);
-            } catch (Exception exception) {
-                throw new IllegalStateException("Could not parse language catalog " + locale, exception);
-            }
-        }
+    private static List<String> placeholders(String text) {
+        return PLACEHOLDER.matcher(text).results().map(match -> match.group()).sorted().toList();
     }
 
-    private Set<String> keys(String locale) {
+    private Map<String, String> messages(String locale) throws Exception {
+        var options = new LoaderOptions();
+        options.setAllowDuplicateKeys(false);
+        var yaml = new Yaml(new SafeConstructor(options));
         InputStream resource = getClass().getClassLoader().getResourceAsStream("lang/" + locale + ".yml");
         if (resource == null) throw new IllegalStateException("Missing bundled language: " + locale);
-        Map<Integer, String> sections = new HashMap<>();
-        List<String> result = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource, StandardCharsets.UTF_8))) {
-            for (String line; (line = reader.readLine()) != null; ) {
-                Matcher matcher = KEY.matcher(line);
-                if (!matcher.matches()) continue;
-                int depth = matcher.group(1).length() / 2;
-                sections.put(depth, matcher.group(2));
-                sections.keySet().removeIf(key -> key > depth);
-                if (line.matches("^\\s*[A-Za-z0-9_-]+:\\s+.+$")) {
-                    StringBuilder key = new StringBuilder();
-                    for (int index = 0; index <= depth; index++) {
-                        if (key.length() > 0) key.append('.');
-                        key.append(sections.get(index));
-                    }
-                    result.add(key.toString());
-                }
-            }
-        } catch (Exception exception) {
-            throw new IllegalStateException("Could not read language catalog " + locale, exception);
+        Map<String, String> result = new HashMap<>();
+        try (var reader = new InputStreamReader(resource, StandardCharsets.UTF_8)) {
+            Object parsed = yaml.load(reader);
+            assertTrue(parsed instanceof Map<?, ?>, "Language catalog is not a mapping: " + locale);
+            collect((Map<?, ?>) parsed, "", result);
         }
-        return Set.copyOf(result);
+        return result;
+    }
+
+    private static void collect(Map<?, ?> section, String prefix, Map<String, String> result) {
+        section.forEach((key, value) -> {
+            String path = prefix + key;
+            if (value instanceof Map<?, ?> mapping) {
+                collect(mapping, path + ".", result);
+            } else {
+                assertTrue(value instanceof String, "Non-text translation value: " + path);
+                result.put(path, (String) value);
+            }
+        });
     }
 }

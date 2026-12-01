@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class LandCommand implements CommandExecutor, TabCompleter {
 
@@ -268,28 +269,26 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
     }
 
     public boolean unclaimFromMenu(Player player, ChunkPosition position) throws StorageException {
-        Optional<Land> land = landManager.landAt(position);
-        if (land.isPresent()
-                && land.get().ownerId().equals(player.getUniqueId())
-                && landManager.claimCount(land.get().id()) == 1) {
-            if (plugin.combatTags().blocksClaimAbandon(player)) {
-                player.sendMessage(message(player, "combat.claim-abandon-blocked"));
-                return true;
-            }
-            landManager.deleteOwnedLand(player.getUniqueId());
-            player.sendMessage(message(player, "claim.unclaimed-success", Map.of("name", land.get().name(), "count", 0)));
-            plugin.syncMapIntegrations();
-            return true;
-        }
-        return unclaim(player, position);
+        UUID expectedLandId = landManager.landAt(position).map(Land::id).orElse(null);
+        return unclaimFromMenu(player, position, expectedLandId);
+    }
+
+    public boolean unclaimFromMenu(Player player, ChunkPosition position, UUID expectedLandId) throws StorageException {
+        return unclaim(player, position, expectedLandId);
     }
 
     private boolean unclaim(Player player, ChunkPosition position) throws StorageException {
+        return unclaim(player, position, null);
+    }
+
+    private boolean unclaim(Player player, ChunkPosition position, UUID expectedLandId) throws StorageException {
         if (plugin.combatTags().blocksClaimAbandon(player)) {
             player.sendMessage(message(player, "combat.claim-abandon-blocked"));
             return true;
         }
-        LandManager.UnclaimResult result = landManager.unclaim(player.getUniqueId(), position);
+        LandManager.UnclaimResult result = expectedLandId == null
+                ? landManager.unclaim(player.getUniqueId(), position)
+                : landManager.unclaimFromMap(player.getUniqueId(), position, expectedLandId);
         String key = switch (result.status()) {
             case UNCLAIMED_SUCCESS -> "claim.unclaimed-success";
             case NO_LAND -> "claim.no-land";

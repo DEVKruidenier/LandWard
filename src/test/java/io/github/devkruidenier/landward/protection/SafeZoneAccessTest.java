@@ -26,4 +26,12 @@ class SafeZoneAccessTest {
                 assertEquals(granted == checked, SafeZoneAccess.allowed(checked, member, false, false, false));
         }
     }
+
+    @Test void separatePvpAndMobDamageSettingsTakePriorityOverEntityInteractionGrants() {
+        for (var target : SafeZoneAccess.DamageTarget.values()) {
+            assertEquals(target == SafeZoneAccess.DamageTarget.OTHER_ENTITY,
+                    SafeZoneAccess.damageAllowed(target, MemberPermissions.FULL, false));
+            assertTrue(SafeZoneAccess.damageAllowed(target, MemberPermissions.NONE, true));
+        }
+    }
 }

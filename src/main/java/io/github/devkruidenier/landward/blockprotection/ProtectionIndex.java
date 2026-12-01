@@ -98,13 +98,19 @@ public final class ProtectionIndex {
   }
 
   private void indexed(BlockKey b) {
-    chunks.computeIfAbsent(b.chunk(), k -> ConcurrentHashMap.newKeySet()).add(b);
+    chunks.compute(b.chunk(), (chunk, keys) -> {
+      if (keys == null) keys = ConcurrentHashMap.newKeySet();
+      keys.add(b);
+      return keys;
+    });
   }
 
   private void unindexed(BlockKey b) {
     if (at(b) == null && !placements.containsKey(b)) {
-      var keys = chunks.get(b.chunk());
-      if (keys != null) keys.remove(b);
+      chunks.computeIfPresent(b.chunk(), (chunk, keys) -> {
+        keys.remove(b);
+        return keys.isEmpty() ? null : keys;
+      });
     }
   }
 

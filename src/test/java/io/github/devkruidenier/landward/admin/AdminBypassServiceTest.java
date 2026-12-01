@@ -33,4 +33,17 @@ class AdminBypassServiceTest {
 
         assertFalse(service.isEnabled(player));
     }
+
+    @Test
+    void revocationStopsAnEnabledBypassAndRequiresDeliberateReactivation() {
+        AdminBypassService service = new AdminBypassService();
+        UUID player = UUID.randomUUID();
+
+        assertTrue(service.toggle(player));
+        assertTrue(service.isEnabled(player, () -> true));
+        assertFalse(service.isEnabled(player, () -> false));
+        assertFalse(service.isEnabled(player, () -> true));
+        assertTrue(service.toggle(player));
+        assertTrue(service.isEnabled(player, () -> true));
+    }
 }

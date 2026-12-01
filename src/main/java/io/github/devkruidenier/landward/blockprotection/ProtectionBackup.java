@@ -1,5 +1,6 @@
 package io.github.devkruidenier.landward.blockprotection;
 
+import io.github.devkruidenier.landward.model.ChunkPosition;
 import io.github.devkruidenier.landward.storage.*;
 import java.io.*;
 import java.util.*;
@@ -55,39 +56,42 @@ public final class ProtectionBackup {
   }
 
   public static void validate(StorageSnapshot s) throws StorageException {
+    if (s.protections().isEmpty() && s.placements().isEmpty()) return;
+
+    Set<UUID> adminLands = Set.copyOf(s.adminLandIds());
+    Map<UUID, Set<UUID>> eligiblePlayers = new HashMap<>();
+    for (var land : s.lands()) {
+      if (!adminLands.contains(land.id()))
+        eligiblePlayers.computeIfAbsent(land.id(), ignored -> new HashSet<>()).add(land.ownerId());
+    }
+    for (var member : s.members()) {
+      var eligible = eligiblePlayers.get(member.landId());
+      if (eligible != null) eligible.add(member.playerId());
+    }
+    Map<UUID, Set<ChunkPosition>> chunks = new HashMap<>();
+    for (var claim : s.claims())
+      chunks.computeIfAbsent(claim.landId(), ignored -> new HashSet<>()).add(claim.position());
+
     var ids = new HashSet<UUID>();
     var locations = new HashSet<BlockKey>();
     var placed = new HashSet<BlockKey>();
     for (var p : s.protections()) {
-      if (!ids.add(p.id()) || !eligible(s, p.landId(), p.owner()))
+      var eligible = eligiblePlayers.getOrDefault(p.landId(), Set.of());
+      var claimed = chunks.getOrDefault(p.landId(), Set.of());
+      if (!ids.add(p.id()) || !eligible.contains(p.owner()))
         throw new StorageException("Invalid personal protection owner/land: " + p.id(), null);
       for (var b : p.blocks())
-        if (!locations.add(b) || !claimed(s, p.landId(), b))
+        if (!locations.add(b) || !claimed.contains(b.chunk()))
           throw new StorageException("Invalid or duplicate protected location: " + b, null);
       for (var m : p.shared())
-        if (!eligible(s, p.landId(), m))
+        if (!eligible.contains(m))
           throw new StorageException("Ineligible shared protection member: " + m, null);
     }
     for (var p : s.placements())
       if (!placed.add(p.position())
-          || !eligible(s, p.landId(), p.owner())
-          || !claimed(s, p.landId(), p.position()))
+          || !eligiblePlayers.getOrDefault(p.landId(), Set.of()).contains(p.owner())
+          || !chunks.getOrDefault(p.landId(), Set.of()).contains(p.position().chunk()))
         throw new StorageException("Invalid block placement record: " + p.position(), null);
-  }
-
-  private static boolean eligible(StorageSnapshot s, UUID land, UUID owner) {
-    return !s.adminLandIds().contains(land)
-        && s.lands().stream()
-            .anyMatch(l ->
-                l.id().equals(land)
-                    && (l.ownerId().equals(owner)
-                        || s.members().stream()
-                            .anyMatch(m -> m.landId().equals(land) && m.playerId().equals(owner))));
-  }
-
-  private static boolean claimed(StorageSnapshot s, UUID land, BlockKey b) {
-    return s.claims().stream()
-        .anyMatch(c -> c.landId().equals(land) && c.position().equals(b.chunk()));
   }
 
   private static int count(DataInputStream in) throws IOException {

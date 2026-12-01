@@ -35,26 +35,29 @@ public final class LandWardExpansion extends PlaceholderExpansion {
     }
 
     private String current(Player player, String parameter) {
-        if (player == null) return parameter.equalsIgnoreCase("current_claim") ? "" : "none";
+        if (player == null) return unclaimed(null, parameter);
         ChunkPosition position;
-        if (plugin.scheduler().folia() && !plugin.scheduler().owns(player)) {
+        if (!plugin.scheduler().owns(player)) {
             var snapshot = plugin.playerSnapshots().get(player.getUniqueId());
-            if (snapshot == null) return parameter.equalsIgnoreCase("current_chunk_claimed") ? "false"
-                    : configured(player, parameter.equalsIgnoreCase("current_claim") ? "unclaimed-land-name" : "unclaimed-owner-name");
+            if (snapshot == null) return unclaimed(player, parameter);
             position = snapshot.chunk();
         } else {
             var location = player.getLocation();
             position = new ChunkPosition(location.getWorld().getUID(), location.getBlockX() >> 4, location.getBlockZ() >> 4);
         }
         Land land = lands.landAt(position).orElse(null);
-        if (parameter.equalsIgnoreCase("current_claim")) return land == null
-                ? configured(player, "unclaimed-land-name") : land.name();
-        if (parameter.equalsIgnoreCase("current_chunk_claimed")) return String.valueOf(land != null);
-        if (land == null) return configured(player, "unclaimed-owner-name");
+        if (land == null) return unclaimed(player, parameter);
+        if (parameter.equalsIgnoreCase("current_claim")) return land.name();
+        if (parameter.equalsIgnoreCase("current_chunk_claimed")) return "true";
         if (lands.isAdministrative(land)) return configured(player, "server-owner-name");
-        return parameter.equalsIgnoreCase("current_owner")
-                ? plugin.getServer().getOfflinePlayer(land.ownerId()).getName() == null ? land.ownerId().toString() : plugin.getServer().getOfflinePlayer(land.ownerId()).getName()
-                : land.name();
+        String ownerName = plugin.getServer().getOfflinePlayer(land.ownerId()).getName();
+        return ownerName == null ? land.ownerId().toString() : ownerName;
+    }
+
+    private String unclaimed(Player player, String parameter) {
+        if (parameter.equalsIgnoreCase("current_chunk_claimed")) return "false";
+        String key = parameter.equalsIgnoreCase("current_claim") ? "unclaimed-land-name" : "unclaimed-owner-name";
+        return configured(player, key);
     }
 
     private String configured(Player player, String setting) {

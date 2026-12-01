@@ -2,6 +2,24 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.0.6.2] - 2026-12-01
+
+### Claims, protection and warps
+
+- Personal locks follow the world's LandWard setting. Disabling a world pauses enforcement and preserves intact locks. Replaced blocks lose their old locks.
+- Delete and unclaim confirmations recheck the selected land. Revoking a bypass permission takes effect immediately.
+- Safe Zones apply PvP and mob rules separately from entity interaction. World and WorldGuard PvP rules still take priority.
+- Menu clicks are discarded when their inventory view is no longer active. The ownership-transfer anvil also blocks item dragging.
+- A named warp can land up to one block lower on a safe surface at the same X/Z coordinates. The saved warp stays the same. Warp feedback explains why travel stops.
+
+### Storage, updates and compatibility
+
+- Keep live settings when `config.yml` is invalid. Prevent storage maintenance from clearing the active backend and save the new selection before activating a verified migration.
+- Use consistent database snapshots and unique migration backups. Improve SQLite schema upgrade handling and validation of large protection backups.
+- MySQL and MariaDB connections configured with `ssl: true` now require TLS.
+- Limit update downloads and verify the JAR's internal version against the GitHub release. Verified downloads keep their original filenames.
+- Fix PlaceholderAPI defaults for players without a current location and clean up expired local combat tags.
+
 ## [1.0.6.1] - 2026-11-29
 
 - Check land container rights when opening or using a block inventory, including both halves of a double chest. Changes take effect live and preserve existing personal locks and sharing.

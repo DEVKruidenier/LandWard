@@ -24,6 +24,11 @@ public final class CombatTagService {
         this.plugin = plugin;
     }
 
+    public void pruneExpired() {
+        long now = System.currentTimeMillis();
+        localTags.entrySet().removeIf(entry -> entry.getValue() <= now);
+    }
+
     public void tag(Player first, Player second) {
         if (!enabled() || !plugin.getConfig().getBoolean("integrations.combat-tag.internal-tracker.enabled", true)) return;
         long expiresAt = System.currentTimeMillis() + (1000L * Math.max(1,

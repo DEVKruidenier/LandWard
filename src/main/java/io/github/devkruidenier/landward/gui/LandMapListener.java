@@ -13,6 +13,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.Inventory;
 
 public final class LandMapListener implements Listener {
     private final LandWardPlugin plugin; private final LandCommand command; private final LandManager landManager;
@@ -20,16 +21,23 @@ public final class LandMapListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof UnclaimConfirmationHolder confirmation) {
-            handleUnclaimConfirmation(event, confirmation);
-            return;
-        }
-        if (!(event.getView().getTopInventory().getHolder() instanceof LandMapHolder holder)) return;
+        var inventory = event.getView().getTopInventory();
+        var holder = inventory.getHolder();
+        if (!(holder instanceof LandMapHolder) && !(holder instanceof UnclaimConfirmationHolder)) return;
         event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player) || event.getRawSlot() < 0 || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
-        if (GuiLayout.navigation(event)) return;
+        int rawSlot = event.getRawSlot();
+        if (!(event.getWhoClicked() instanceof Player player) || rawSlot < 0 || rawSlot >= inventory.getSize()) return;
+        if (GuiLayout.action(inventory, rawSlot) == -1) return;
+        GuiLayout.afterClick(event, player, plugin, () -> {
+            if (holder instanceof UnclaimConfirmationHolder confirmation) handleUnclaimConfirmation(player, inventory, rawSlot, confirmation);
+            else if (holder instanceof LandMapHolder map) handleMapClick(player, inventory, rawSlot, map);
+        });
+    }
+
+    private void handleMapClick(Player player, Inventory inventory, int rawSlot, LandMapHolder holder) {
         if (holder.administrator() && !player.hasPermission("landward.admin")) { player.closeInventory(); return; }
-        int slot = GuiLayout.action(event.getView().getTopInventory(), event.getRawSlot());
+        if (GuiLayout.navigation(player, inventory, rawSlot)) return;
+        int slot = GuiLayout.action(inventory, rawSlot);
         if (slot == 53) {
             if (holder.administrator() && holder.restrictedLandId() != null) {
                 new ClaimAdminGui(plugin, landManager).openPlayerClaimDetails(player, holder.restrictedLandId());
@@ -55,10 +63,10 @@ public final class LandMapListener implements Listener {
                         || existingLand.get().id().equals(holder.restrictedLandId());
                 if (administrative == holder.administrativeClaims() && matchesRestriction) {
                     new LandMapGui(plugin, landManager).openUnclaimConfirmation(player, position, true,
-                            holder.administrativeClaims(), holder.restrictedLandId(), holder);
+                            holder.administrativeClaims(), holder.restrictedLandId(), holder, existingLand.get().id());
                 }
             } else if (existingLand.get().ownerId().equals(player.getUniqueId())) {
-                new LandMapGui(plugin, landManager).openUnclaimConfirmation(player, position, false, false, null, holder);
+                new LandMapGui(plugin, landManager).openUnclaimConfirmation(player, position, false, false, null, holder, existingLand.get().id());
             }
             return;
         }
@@ -91,26 +99,19 @@ public final class LandMapListener implements Listener {
         catch (StorageException exception) { player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error")); }
     }
 
-    private void handleUnclaimConfirmation(InventoryClickEvent event, UnclaimConfirmationHolder confirmation) {
-        event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player) || event.getRawSlot() < 0 || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
-        if (GuiLayout.navigation(event)) return;
+    private void handleUnclaimConfirmation(Player player, Inventory inventory, int rawSlot, UnclaimConfirmationHolder confirmation) {
         if (confirmation.administrator() && !player.hasPermission("landward.admin")) { player.closeInventory(); return; }
+        if (GuiLayout.navigation(player, inventory, rawSlot)) return;
         if (confirmation.returnMap() != null && !canUseMap(player, confirmation.returnMap())) return;
-        int slot = GuiLayout.action(event.getView().getTopInventory(), event.getRawSlot());
-        if (slot == 11) {
+        int slot = GuiLayout.action(inventory, rawSlot);
+        if (slot == 11 && confirmation.expectedLandId() != null) {
             if (confirmation.administrator() && !canEditWorld(player, confirmation.position())) return;
             try {
                 if (confirmation.administrator()) {
-                    var current = landManager.landAt(confirmation.position());
-                    if (current.isPresent()
-                            && landManager.isAdministrative(current.get()) == confirmation.administrativeClaims()
-                            && (confirmation.restrictedLandId() == null || confirmation.restrictedLandId().equals(current.get().id()))) {
-                        landManager.adminUnclaim(confirmation.position());
-                        plugin.syncMapIntegrations();
-                    }
+                    var result = landManager.adminUnclaim(confirmation.position(), confirmation.expectedLandId());
+                    if (result.status() != LandManager.AdminUnclaimStatus.UNCLAIMED) plugin.syncMapIntegrations();
                 } else {
-                    command.unclaimFromMenu(player, confirmation.position());
+                    command.unclaimFromMenu(player, confirmation.position(), confirmation.expectedLandId());
                 }
             } catch (StorageException exception) {
                 player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));

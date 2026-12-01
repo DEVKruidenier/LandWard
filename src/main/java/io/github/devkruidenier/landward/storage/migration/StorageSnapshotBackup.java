@@ -17,6 +17,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +31,8 @@ public final class StorageSnapshotBackup {
     public void write(Path file, StorageSnapshot snapshot) throws StorageException {
         try {
             Files.createDirectories(file.getParent());
-            try (DataOutputStream output = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(file)))) {
+            try (DataOutputStream output = new DataOutputStream(new BufferedOutputStream(
+                    Files.newOutputStream(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)))) {
                 output.writeUTF(MAGIC);
                 output.writeInt(VERSION);
                 writeLands(output, snapshot.lands());

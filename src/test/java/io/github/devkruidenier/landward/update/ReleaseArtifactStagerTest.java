@@ -6,6 +6,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
@@ -13,13 +16,14 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ReleaseArtifactStagerTest {
+    private static final String DESCRIPTOR = "name: LandWard\nmain: io.github.devkruidenier.landward.LandWardPlugin\nversion: '1.0.1.6'\n";
     @TempDir Path directory;
 
     @Test
     void followsDownloadRedirectAndVerifiesTheDownloadedJar() throws Exception {
-        Path valid = jar("redirect-source.jar", "name: LandWard\nmain: io.github.devkruidenier.landward.LandWardPlugin\n");
-        byte[] bytes = java.nio.file.Files.readAllBytes(valid);
-        String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        Path valid = jar("redirect-source.jar", DESCRIPTOR);
+        byte[] bytes = Files.readAllBytes(valid);
+        String digest = digest(valid);
         var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/redirect", exchange -> {
             exchange.getResponseHeaders().set("Location", "/file");
@@ -34,6 +38,13 @@ class ReleaseArtifactStagerTest {
             try (var output = exchange.getResponseBody()) { output.write(new byte[bytes.length]); }
         });
         server.createContext("/failed", exchange -> { exchange.sendResponseHeaders(503, -1); exchange.close(); });
+        server.createContext("/size-mismatch", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            try (var output = exchange.getResponseBody()) {
+                output.write(bytes);
+                output.write(0);
+            }
+        });
         server.createContext("/interrupted", exchange -> {
             exchange.sendResponseHeaders(200, bytes.length);
             try (var output = exchange.getResponseBody()) { output.write(new byte[5]); }
@@ -64,7 +75,7 @@ class ReleaseArtifactStagerTest {
             }
             org.junit.jupiter.api.Assertions.assertFalse(stager.stage(new ReleaseAsset(asset.version(), asset.name(), asset.downloadUri(), bytes.length, "0".repeat(64))).success());
             org.junit.jupiter.api.Assertions.assertFalse(java.nio.file.Files.exists(result.stagedFile()));
-            for (String path : new String[]{"/invalid", "/failed", "/interrupted"}) {
+            for (String path : new String[]{"/invalid", "/failed", "/interrupted", "/size-mismatch"}) {
                 var failure = new ReleaseAsset(asset.version(), asset.name(), asset.downloadUri().resolve(path), bytes.length, digest);
                 org.junit.jupiter.api.Assertions.assertFalse(stager.stage(failure).success(), path);
                 org.junit.jupiter.api.Assertions.assertFalse(java.nio.file.Files.exists(result.stagedFile()));
@@ -77,10 +88,15 @@ class ReleaseArtifactStagerTest {
 
     @Test
     void acceptsOnlyLandWardPluginArtifacts() throws Exception {
-        Path valid = jar("valid.jar", "name: LandWard\nmain: io.github.devkruidenier.landward.LandWardPlugin\n");
+        Path valid = jar("valid.jar", DESCRIPTOR);
         Path invalid = jar("invalid.jar", "name: DifferentPlugin\nmain: example.Main\n");
-        assertDoesNotThrow(() -> ReleaseArtifactStager.verifyPluginJar(valid, null));
-        assertThrows(IOException.class, () -> ReleaseArtifactStager.verifyPluginJar(invalid, null));
+        assertDoesNotThrow(() -> ReleaseArtifactStager.verifyPluginJar(valid, digest(valid), "v1.0.1.6"));
+        assertThrows(IOException.class, () -> ReleaseArtifactStager.verifyPluginJar(invalid, digest(invalid), "1.0.1.6"));
+        assertThrows(IOException.class, () -> ReleaseArtifactStager.verifyPluginJar(valid, digest(valid), "1.0.1.7"));
+    }
+
+    private static String digest(Path jar) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(jar)));
     }
 
     private Path jar(String name, String pluginYml) throws IOException {
