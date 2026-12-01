@@ -56,15 +56,15 @@ public final class WarpTeleportService implements Listener {
     }
     private void finish(Player player, Pending request) {
         request.stop();
-        WarpSafety.check(plugin.scheduler(),Bukkit.getWorld(request.warp.worldId()),request.warp)
-                .whenComplete((safe,error) -> plugin.scheduler().player(player, () -> {
+        WarpSafety.landingHeight(plugin.scheduler(),Bukkit.getWorld(request.warp.worldId()),request.warp)
+                .whenComplete((landingHeight,error) -> plugin.scheduler().player(player, () -> {
                     if(pending.get(player.getUniqueId())!=request) return;
-                    if(error!=null || !Boolean.TRUE.equals(safe) || !current(player,request)) {
+                    if(error!=null || landingHeight.isEmpty() || !current(player,request)) {
                         pending.remove(player.getUniqueId(),request); tell(player,"warps.unavailable"); return;
                     }
                     pending.remove(player.getUniqueId(),request);
                     LandWarp warp=request.warp;
-                    plugin.scheduler().teleport(player,new Location(Bukkit.getWorld(warp.worldId()),warp.x(),warp.y(),warp.z(),warp.yaw(),warp.pitch()))
+                    plugin.scheduler().teleport(player,new Location(Bukkit.getWorld(warp.worldId()),warp.x(),landingHeight.getAsDouble(),warp.z(),warp.yaw(),warp.pitch()))
                             .whenComplete((ok,failure) -> plugin.scheduler().player(player,
                                     () -> tell(player,failure==null && Boolean.TRUE.equals(ok) ? "warps.complete" : "warps.unavailable")));
                 }));

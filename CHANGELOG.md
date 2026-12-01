@@ -2,6 +2,12 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.0.6.2-beta2] - 2026-12-01
+
+This is a development build for testing.
+
+- If a warp's stored height is unsafe, a player can land on a safe surface up to one block below it at the same horizontal position. The saved warp stays the same.
+
 ## [1.0.6.2-beta1] - 2026-12-01
 
 This is a development build for testing.

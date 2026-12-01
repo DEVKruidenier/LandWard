@@ -236,7 +236,7 @@ public final class FeatureServerProbe extends JavaPlugin {
     }
     private void verifyIndoorDestinations(LandWardPlugin plugin, LandManager lands, World world) throws Exception {
         var type=Class.forName("io.github.devkruidenier.landward.gui.WarpSafety",true,plugin.getClass().getClassLoader());
-        var safe=type.getDeclaredMethod("inspect",World.class,LandWarp.class,int.class,int.class,int.class,int.class);safe.setAccessible(true);
+        var safe=type.getDeclaredMethod("inspect",World.class,LandWarp.class,double.class,int.class,int.class,int.class,int.class);safe.setAccessible(true);
         int x = 16004, y = 100, z = 16004;
         var previous = new LinkedHashMap<Block, org.bukkit.block.data.BlockData>();
         for (int dx = -1; dx <= 1; dx++) for (int dy = -2; dy <= 3; dy++) for (int dz = -1; dz <= 1; dz++) {
@@ -262,7 +262,7 @@ public final class FeatureServerProbe extends JavaPlugin {
         } finally { previous.forEach((block, data) -> block.setBlockData(data, false)); }
     }
     private boolean inspect(java.lang.reflect.Method method,World world,LandWarp warp,int x,int z) throws Exception {
-        Object part=method.invoke(null,world,warp,x,x,z,z);
+        Object part=method.invoke(null,world,warp,warp.y(),x,x,z,z);
         var clear=part.getClass().getDeclaredMethod("clear");clear.setAccessible(true);
         var supported=part.getClass().getDeclaredMethod("supported");supported.setAccessible(true);
         return (boolean)clear.invoke(part) && (boolean)supported.invoke(part);

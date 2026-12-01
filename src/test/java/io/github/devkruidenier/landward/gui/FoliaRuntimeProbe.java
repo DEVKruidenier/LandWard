@@ -39,30 +39,40 @@ public final class FoliaRuntimeProbe {
             }
             return null;
         })));
-        LandWarp warp=new LandWarp(UUID.randomUUID(),"Boundary indoor",world.getUID(),256*16+15.95,101,8.5,137.54298F,-22.513847F);
+        LandWarp warp=new LandWarp(UUID.randomUUID(),"Boundary indoor",world.getUID(),256*16+15.95,101,8.85,137.54298F,-22.513847F);
+        LandWarp floating = new LandWarp(UUID.randomUUID(), "Former furniture", world.getUID(), warp.x(),
+                warp.y() + 0.5625, warp.z(), warp.yaw(), warp.pitch());
+        LandWarp tooHigh = new LandWarp(UUID.randomUUID(), "High air", world.getUID(), warp.x(),
+                warp.y() + 1.0625, warp.z(), warp.yaw(), warp.pitch());
         return CompletableFuture.allOf(work.toArray(CompletableFuture[]::new)).thenCompose(ignored -> {
             try {
                 check(manager.totalClaimCount()==1 && storage.load().lands().size()==1,"No competing claim overwrite",assertions);
                 var reloaded=new LandManager(storage);reloaded.load();
                 check(reloaded.claims().equals(manager.claims()),"Restart persistence",assertions);
                 check(!threads.isEmpty(),"Region callbacks ran",assertions);
-            }catch(Exception error){return CompletableFuture.<Boolean>failedFuture(error);}
-            return WarpSafety.check(scheduler,world,warp);
-        }).thenCompose(safe -> {
-            check(safe,"Indoor chunk-edge destination",assertions);
+            }catch(Exception error){return CompletableFuture.<OptionalDouble>failedFuture(error);}
+            return WarpSafety.landingHeight(scheduler,world,warp);
+        }).thenCompose(landing -> {
+            check(landing.orElseThrow()==warp.y(),"Exact indoor chunk-edge destination",assertions);
+            return WarpSafety.landingHeight(scheduler,world,floating);
+        }).thenCompose(landing -> {
+            check(landing.orElseThrow()==warp.y(),"Floating destination settles onto the same indoor floor",assertions);
+            return WarpSafety.landingHeight(scheduler,world,tooHigh);
+        }).thenCompose(landing -> {
+            check(landing.isEmpty(),"A floor more than one block below the warp is not selected",assertions);
             return scheduler.atChunk(world,257,0,()->{world.getBlockAt(257*16,101,8).setType(Material.STONE,false);return true;});
-        }).thenCompose(ignored -> WarpSafety.check(scheduler,world,warp)).thenCompose(safe -> {
-            check(!safe,"Neighbor chunk obstruction rejects destination",assertions);
+        }).thenCompose(ignored -> WarpSafety.landingHeight(scheduler,world,floating)).thenCompose(landing -> {
+            check(landing.isEmpty(),"Neighbor chunk obstruction rejects the lower destination",assertions);
             return scheduler.atChunk(world,257,0,()->{world.getBlockAt(257*16,101,8).setType(Material.LAVA,false);return true;});
-        }).thenCompose(ignored -> WarpSafety.check(scheduler,world,warp)).thenCompose(safe -> {
-            check(!safe,"Neighbor chunk lava rejects destination",assertions);
+        }).thenCompose(ignored -> WarpSafety.landingHeight(scheduler,world,floating)).thenCompose(landing -> {
+            check(landing.isEmpty(),"Neighbor chunk lava rejects the lower destination",assertions);
             return scheduler.atChunk(world,257,0,()->{world.getBlockAt(257*16,101,8).setType(Material.AIR,false);return true;});
-        }).thenCompose(ignored -> WarpSafety.check(scheduler,world,warp)).thenCompose(safe -> {
-            check(safe,"Restored clear destination",assertions);
+        }).thenCompose(ignored -> WarpSafety.landingHeight(scheduler,world,warp)).thenCompose(landing -> {
+            check(landing.orElseThrow()==warp.y(),"Restored clear destination",assertions);
             var absent=new LandWarp(UUID.randomUUID(),"Absent",world.getUID(),1600008,101,1600008,0,0);
-            return WarpSafety.check(scheduler,world,absent);
-        }).thenCompose(safe -> {
-            check(!safe,"Missing chunks fail closed without generation",assertions);
+            return WarpSafety.landingHeight(scheduler,world,absent);
+        }).thenCompose(landing -> {
+            check(landing.isEmpty(),"Missing chunks fail closed without generation",assertions);
             return verifyNonFoliaLoadFailure(plugin, assertions);
         }).thenApply(ignored -> {
             plugin.getLogger().info("REGION-PROBE-THREADS "+threads);
