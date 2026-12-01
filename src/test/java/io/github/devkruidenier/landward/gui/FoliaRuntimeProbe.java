@@ -5,6 +5,7 @@ import io.github.devkruidenier.landward.claim.LandManager;
 import io.github.devkruidenier.landward.model.*;
 import io.github.devkruidenier.landward.storage.sqlite.SqliteLandStorage;
 import org.bukkit.*;
+import java.lang.reflect.Proxy;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -60,11 +61,26 @@ public final class FoliaRuntimeProbe {
             check(safe,"Restored clear destination",assertions);
             var absent=new LandWarp(UUID.randomUUID(),"Absent",world.getUID(),1600008,101,1600008,0,0);
             return WarpSafety.check(scheduler,world,absent);
-        }).thenApply(safe -> {
+        }).thenCompose(safe -> {
             check(!safe,"Missing chunks fail closed without generation",assertions);
+            return verifyNonFoliaLoadFailure(plugin, assertions);
+        }).thenApply(ignored -> {
             plugin.getLogger().info("REGION-PROBE-THREADS "+threads);
             return assertions.get();
         }).whenComplete((value,error)->{try{storage.close();}catch(Exception ignored){}});
+    }
+    private static CompletableFuture<Void> verifyNonFoliaLoadFailure(LandWardPlugin plugin, AtomicInteger assertions) {
+        var scheduler = plugin.scheduler();
+        if (scheduler.folia()) return CompletableFuture.completedFuture(null);
+        var expected = new IllegalStateException("Simulated world load failure");
+        World failingWorld = (World) Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[]{World.class},
+                (proxy, method, args) -> { throw expected; });
+        return scheduler.atChunk(failingWorld, 0, 0, () -> {
+            throw new AssertionError("Destination inspection ran after a load failure");
+        }).orTimeout(5, TimeUnit.SECONDS).handle((value, error) -> {
+            check(error == expected, "Failed Bukkit chunk load completed its future", assertions);
+            return null;
+        });
     }
     private static CompletableFuture<org.bukkit.Chunk> prepare(LandWardPlugin plugin,World world,int x,int z) {
         return plugin.scheduler().folia() ? world.getChunkAtAsync(x,z,true)

@@ -28,4 +28,10 @@ class VersionComparatorTest {
         assertFalse(VersionComparator.isNewer("v0.1.0", "0.1.0-SNAPSHOT"));
         assertFalse(VersionComparator.isNewer("0.0.9", "0.1.0"));
     }
+
+    @Test
+    void ignoresUnrecognizedVersionStringsWithoutOverflow() {
+        assertFalse(VersionComparator.isNewer("1.0.6.1", "unknown"));
+        assertFalse(VersionComparator.isNewer("9999999999999999999.0.0.0", "1.0.6.1"));
+    }
 }

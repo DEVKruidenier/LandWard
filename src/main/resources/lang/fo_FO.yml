@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard er virkið."
   disabled: "LandWard er sløkt."
 general:
+  reload-failed: "LandWard fekk ikki lisið stillingarnar inn av nýggjum. Hygg í konsollið."
   reloaded: "LandWard er umlesað."
   no-permission: "Tað hevur tú ikki loyvi til."
   player-only: "Hendan skipanin kann bert brúkast av einum spælara."

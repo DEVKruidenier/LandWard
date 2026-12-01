@@ -40,17 +40,22 @@ public final class GuiLayout {
         return ACTIONS.getOrDefault(inventory, Map.of()).getOrDefault(slot, -1);
     }
 
-    static boolean navigation(InventoryClickEvent event) {
-        Runnable[] pages = PAGES.get(event.getView().getTopInventory());
-        int action = action(event.getView().getTopInventory(), event.getRawSlot());
+    static void afterClick(InventoryClickEvent event, Player player, LandWardPlugin plugin, Runnable action) {
+        Inventory clicked = event.getView().getTopInventory();
+        plugin.scheduler().player(player, () -> {
+            if (clicked.equals(player.getOpenInventory().getTopInventory())) action.run();
+        });
+    }
+
+    static boolean navigation(Player player, Inventory inventory, int rawSlot) {
+        Runnable[] pages = PAGES.get(inventory);
+        int action = action(inventory, rawSlot);
         if (action == -4) {
-            event.setCancelled(true);
-            event.getWhoClicked().closeInventory();
+            player.closeInventory();
             return true;
         }
         if (pages == null) return false;
         if (action == -2 || action == -3) {
-            event.setCancelled(true);
             pages[action == -2 ? 0 : 1].run();
             return true;
         }
@@ -106,7 +111,7 @@ public final class GuiLayout {
         describeNavigation(display, player, plugin);
         ACTIONS.put(display, actions);
         bind(template, display);
-        player.openInventory(display);
+        if (player.openInventory(display) == null) forget(display);
     }
 
     private static void close(Inventory inventory, Map<Integer, Integer> actions, Player player, LandWardPlugin plugin) {
@@ -198,12 +203,12 @@ public final class GuiLayout {
                 display.setItem(size - 4, GuiText.item(Material.BLUE_STAINED_GLASS_PANE, plugin.localeService().message(locale, "gui.next-page"), NamedTextColor.BLUE, List.of(plugin.localeService().message(locale, "gui.hint-next"))));
                 actions.put(size - 4, -3);
             }
-            ACTIONS.put(display, actions);
             close(display, actions, player, plugin);
             describeNavigation(display, player, plugin);
+            ACTIONS.put(display, actions);
             PAGES.put(display, new Runnable[]{() -> show(player, template, plugin, currentPage - 1), () -> show(player, template, plugin, currentPage + 1)});
             bind(template, display);
-            player.openInventory(display);
+            if (player.openInventory(display) == null) forget(display);
         }
     }
 }

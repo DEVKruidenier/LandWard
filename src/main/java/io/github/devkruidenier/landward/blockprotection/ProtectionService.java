@@ -174,7 +174,7 @@ public final class ProtectionService implements AutoCloseable {
               source,
               plugin.getConfig().getBoolean("block-protection.land-owner-bypass", false),
               p.hasPermission("landward.admin.protection.bypass"))
-          || !plugin.adminBypasses().isEnabled(p.getUniqueId())
+          || !plugin.adminBypasses().isEnabled(p)
               && !lands.permissions(p.getUniqueId(), source.landId()).containers()) return true;
     }
     return false;
@@ -336,18 +336,24 @@ public final class ProtectionService implements AutoCloseable {
 
   /** Pending/failed persistence never turns a known lock into an unprotected replacement. */
   public void observe(List<BlockPlacement> placements, List<BlockKey> removed, Runnable committed) {
-    observe(placements, removed, committed, false);
+    observe(placements, removed, committed, false, () -> lands.forgetPersonal(removed));
   }
 
   void observePairedBlock(List<BlockPlacement> placements, List<BlockKey> removed) {
-    observe(placements, removed, null, true);
+    observe(placements, removed, null, true, () -> lands.forgetPersonal(removed));
+  }
+
+  void observeInvalidBlock(BlockKey key, BlockProtection lock, BlockPlacement placement) {
+    observe(List.of(), List.of(key), null, false,
+        () -> lands.forgetPersonalIfCurrent(key, lock, placement));
   }
 
   private void observe(
       List<BlockPlacement> placements,
       List<BlockKey> removed,
       Runnable committed,
-      boolean pairedBlockMetadata) {
+      boolean pairedBlockMetadata,
+      Checked persistRemoval) {
     var keys = new HashSet<>(removed);
     placements.forEach(p -> keys.add(p.position()));
     UUID marker = UUID.randomUUID();
@@ -361,7 +367,7 @@ public final class ProtectionService implements AutoCloseable {
     try {
       writer.execute(() -> {
         try {
-          if (!removed.isEmpty()) lands.forgetPersonal(removed);
+          if (!removed.isEmpty()) persistRemoval.run();
           for (var p : placements) lands.recordPlacement(p);
           resolved(keys, marker);
           if (committed != null) committed.run();

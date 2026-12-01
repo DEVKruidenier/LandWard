@@ -54,6 +54,25 @@ class PersonalProtectionTest {
   }
 
   @Test
+  void delayedBlockValidationLeavesNewerLockAndPlacementIntact() throws Exception {
+    var earlier = lock(member, 1);
+    var earlierPlacement = lands.personalProtections().placement(key(1));
+    lands.forgetPersonal(List.of(key(1)));
+    var replacement = lock(member, 1);
+    var replacementPlacement = lands.personalProtections().placement(key(1));
+
+    lands.forgetPersonalIfCurrent(key(1), earlier, earlierPlacement);
+    lands.load();
+    assertEquals(replacement, lands.personalProtections().at(key(1)));
+    assertEquals(replacementPlacement, lands.personalProtections().placement(key(1)));
+
+    lands.forgetPersonalIfCurrent(key(1), replacement, replacementPlacement);
+    lands.load();
+    assertNull(lands.personalProtections().at(key(1)));
+    assertNull(lands.personalProtections().placement(key(1)));
+  }
+
+  @Test
   void extendingAndBreakingOwnChestPreservesSharingAndSurvivesRestart() throws Exception {
     var original = lock(member, 1);
     lands.sharePersonal(actor(member), original.id(), original.revision(), Set.of(shared));

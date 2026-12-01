@@ -48,7 +48,7 @@ public final class ClaimBlockAccess {
 
     public boolean allowed(Player player, Land land, Target target) {
         var playerId = player.getUniqueId();
-        if (plugin.adminBypasses().isEnabled(playerId)) return true;
+        if (plugin.adminBypasses().isEnabled(player)) return true;
         MemberPermissions permissions = lands.permissions(playerId, land.id());
         if (!lands.isAdministrative(land)) {
             return PlayerClaimInteractionAccess.allowed(playerId, land, permissions,

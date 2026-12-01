@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard har aktiverats."
   disabled: "LandWard har inaktiverats."
 general:
+  reload-failed: "LandWard kunde inte läsa in konfigurationen igen. Kontrollera konsolen."
   reloaded: "LandWard har laddats om."
   no-permission: "Du har inte tillstånd att göra det."
   player-only: "Detta kommando kan endast användas av en spelare."

@@ -19,8 +19,8 @@ public final class WarpTeleportService implements Listener {
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     private static final class Pending {
         final UUID land; final LandWarp warp; final Location origin; final boolean admin;
-        int remaining; TaskRegistration task;
-        Pending(UUID land, LandWarp warp, Location origin, boolean admin, int ticks) {
+        long remaining; TaskRegistration task;
+        Pending(UUID land, LandWarp warp, Location origin, boolean admin, long ticks) {
             this.land=land; this.warp=warp; this.origin=origin; this.admin=admin; this.remaining=ticks;
         }
         void stop() { if (task != null) task.cancel(); }
@@ -31,7 +31,7 @@ public final class WarpTeleportService implements Listener {
         var selected = lands.features(land).warps().stream().filter(value -> value.id().equals(warp)).findFirst().orElse(null);
         if (selected == null || !permitted(player, land, selected, admin)) { tell(player, "warps.unavailable"); return; }
         Pending request=new Pending(land, selected, player.getLocation().clone(), admin,
-                Math.max(0, plugin.getConfig().getInt(admin ? "teleportation.admin-warp-delay-seconds" : "teleportation.warp-delay-seconds", 2)) * 20);
+                Math.max(0, plugin.getConfig().getInt(admin ? "teleportation.admin-warp-delay-seconds" : "teleportation.warp-delay-seconds", 2)) * 20L);
         Pending old=pending.put(player.getUniqueId(), request); if(old!=null) old.stop();
         tell(player, "warps.warming");
         if(request.remaining==0) finish(player,request);

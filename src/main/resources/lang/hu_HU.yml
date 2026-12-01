@@ -2,6 +2,7 @@ plugin:
   enabled: "A LandWard engedélyezve van."
   disabled: "A LandWard le van tiltva."
 general:
+  reload-failed: "A LandWard nem tudta újratölteni a konfigurációt. Ellenőrizd a konzolt."
   reloaded: "A LandWard újratöltve."
   no-permission: "Nincs erre engedélye."
   player-only: "Ezt a parancsot csak egy játékos használhatja."

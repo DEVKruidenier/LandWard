@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard सक्षम किया गया है।"
   disabled: "LandWard अक्षम कर दिया गया है।"
 general:
+  reload-failed: "LandWard कॉन्फ़िगरेशन को फिर से लोड नहीं कर सका। कंसोल देखें।"
   reloaded: "LandWard को पुनः लोड किया गया है।"
   no-permission: "आपके पास ऐसा करने की अनुमति नहीं है."
   player-only: "इस कमांड का उपयोग केवल एक खिलाड़ी द्वारा किया जा सकता है।"

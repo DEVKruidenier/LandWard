@@ -10,23 +10,25 @@ public final class BlockProtectionStorage {
   private BlockProtectionStorage() {}
 
   public static void initialize(Connection c) throws SQLException {
+    boolean sqlite = c.getMetaData().getDatabaseProductName().equalsIgnoreCase("SQLite");
+    String suffix = sqlite ? "" : " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     try (var s = c.createStatement()) {
       s.execute(
           "CREATE TABLE IF NOT EXISTS block_protections (id VARCHAR(36) PRIMARY KEY, land_id"
               + " VARCHAR(36) NOT NULL, owner_uuid VARCHAR(36) NOT NULL, material VARCHAR(80) NOT"
-              + " NULL, created_at BIGINT NOT NULL, revision BIGINT NOT NULL)");
+              + " NULL, created_at BIGINT NOT NULL, revision BIGINT NOT NULL)" + suffix);
       s.execute(
           "CREATE TABLE IF NOT EXISTS protected_blocks (world_uuid VARCHAR(36) NOT NULL, block_x"
               + " INT NOT NULL, block_y INT NOT NULL, block_z INT NOT NULL, protection_id"
-              + " VARCHAR(36) NOT NULL, PRIMARY KEY(world_uuid, block_x, block_y, block_z))");
+              + " VARCHAR(36) NOT NULL, PRIMARY KEY(world_uuid, block_x, block_y, block_z))" + suffix);
       s.execute(
           "CREATE TABLE IF NOT EXISTS protection_members (protection_id VARCHAR(36) NOT NULL,"
-              + " player_uuid VARCHAR(36) NOT NULL, PRIMARY KEY(protection_id, player_uuid))");
+              + " player_uuid VARCHAR(36) NOT NULL, PRIMARY KEY(protection_id, player_uuid))" + suffix);
       s.execute(
           "CREATE TABLE IF NOT EXISTS block_placements (world_uuid VARCHAR(36) NOT NULL, block_x"
               + " INT NOT NULL, block_y INT NOT NULL, block_z INT NOT NULL, land_id VARCHAR(36) NOT"
               + " NULL, owner_uuid VARCHAR(36) NOT NULL, material VARCHAR(80) NOT NULL, generation"
-              + " VARCHAR(36) NOT NULL, PRIMARY KEY(world_uuid, block_x, block_y, block_z))");
+              + " VARCHAR(36) NOT NULL, PRIMARY KEY(world_uuid, block_x, block_y, block_z))" + suffix);
     }
     index(c, "block_protections", "idx_protection_land_owner", "land_id, owner_uuid");
     index(c, "protected_blocks", "idx_protected_unit", "protection_id");
@@ -36,14 +38,20 @@ public final class BlockProtectionStorage {
 
   private static void index(Connection c, String table, String name, String columns)
       throws SQLException {
-    boolean exists = false;
-    try (var r = c.getMetaData().getIndexInfo(c.getCatalog(), null, table, false, false)) {
-      while (r.next()) if (name.equalsIgnoreCase(r.getString("INDEX_NAME"))) exists = true;
+    if (hasIndex(c, table, name)) return;
+    try (var s = c.createStatement()) {
+      s.execute("CREATE INDEX " + name + " ON " + table + "(" + columns + ")");
+    } catch (SQLException failure) {
+      // Another initializer can publish the same MySQL index between the metadata read and DDL.
+      if (failure.getErrorCode() != 1061 || !hasIndex(c, table, name)) throw failure;
     }
-    if (!exists)
-      try (var s = c.createStatement()) {
-        s.execute("CREATE INDEX " + name + " ON " + table + "(" + columns + ")");
-      }
+  }
+
+  private static boolean hasIndex(Connection c, String table, String name) throws SQLException {
+    try (var r = c.getMetaData().getIndexInfo(c.getCatalog(), null, table, false, false)) {
+      while (r.next()) if (name.equalsIgnoreCase(r.getString("INDEX_NAME"))) return true;
+    }
+    return false;
   }
 
   public static List<BlockProtection> load(Connection c) throws SQLException {

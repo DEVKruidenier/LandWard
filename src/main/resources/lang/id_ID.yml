@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard telah diaktifkan."
   disabled: "LandWard telah dinonaktifkan."
 general:
+  reload-failed: "LandWard tidak dapat memuat ulang konfigurasi. Periksa konsol."
   reloaded: "LandWard telah dimuat ulang."
   no-permission: "Anda tidak mempunyai izin untuk melakukan itu."
   player-only: "Perintah ini hanya dapat digunakan oleh pemain."

@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard đã được bật."
   disabled: "LandWard đã bị tắt."
 general:
+  reload-failed: "LandWard không thể tải lại cấu hình. Hãy kiểm tra bảng điều khiển."
   reloaded: "LandWard đã được tải lại."
   no-permission: "Bạn không có quyền làm điều đó."
   player-only: "Lệnh này chỉ có thể được sử dụng bởi người chơi."

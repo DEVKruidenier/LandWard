@@ -4,7 +4,6 @@ import io.github.devkruidenier.landward.LandWardPlugin;
 import io.github.devkruidenier.landward.claim.LandManager;
 import io.github.devkruidenier.landward.model.ChunkPosition;
 import io.github.devkruidenier.landward.model.Land;
-import io.github.devkruidenier.landward.model.MemberPermissions;
 import io.github.devkruidenier.landward.model.LandType;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -16,6 +15,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,10 +60,12 @@ public final class LandMapGui {
     }
 
     private void open(Player player, LandMapHolder.Mode mode, UUID restrictedLandId) {
-        ChunkPosition current = new ChunkPosition(player.getWorld().getUID(),
-                player.getLocation().getBlockX() >> 4, player.getLocation().getBlockZ() >> 4);
-        open(player, mode, restrictedLandId, new ChunkMapViewport(
-                AdminClaimMapCenter.select(current, restrictedLandId, landManager.claims()), 0, 0));
+        var location = player.getLocation();
+        ChunkPosition current = new ChunkPosition(location.getWorld().getUID(),
+                location.getBlockX() >> 4, location.getBlockZ() >> 4);
+        ChunkPosition origin = restrictedLandId == null ? current
+                : AdminClaimMapCenter.select(current, restrictedLandId, landManager.claims());
+        open(player, mode, restrictedLandId, new ChunkMapViewport(origin, 0, 0));
     }
 
     void reopen(Player player, LandMapHolder previous) {
@@ -71,7 +73,8 @@ public final class LandMapGui {
     }
 
     void move(Player player, LandMapHolder previous, int dx, int dz) {
-        open(player, previous.mode(), previous.restrictedLandId(), previous.viewport().move(dx, dz, navigationLimit()));
+        var moved = previous.viewport().move(dx, dz, navigationLimit());
+        if (!moved.equals(previous.viewport())) open(player, previous.mode(), previous.restrictedLandId(), moved);
     }
 
     private int navigationLimit() { return ChunkMapViewport.limit(plugin.getConfig().getInt("claims.map-navigation-limit", 30)); }
@@ -127,12 +130,17 @@ public final class LandMapGui {
     }
 
     public void openUnclaimConfirmation(Player player, ChunkPosition position, boolean administrator, boolean administrativeClaims, UUID restrictedLandId) {
-        openUnclaimConfirmation(player, position, administrator, administrativeClaims, restrictedLandId, null);
+        UUID expectedLandId = landManager.landAt(position)
+                .filter(land -> restrictedLandId == null || restrictedLandId.equals(land.id()))
+                .filter(land -> landManager.isAdministrative(land) == administrativeClaims)
+                .map(land -> land.id()).orElse(null);
+        openUnclaimConfirmation(player, position, administrator, administrativeClaims, restrictedLandId, null, expectedLandId);
     }
 
-    void openUnclaimConfirmation(Player player, ChunkPosition position, boolean administrator, boolean administrativeClaims, UUID restrictedLandId, LandMapHolder returnMap) {
+    void openUnclaimConfirmation(Player player, ChunkPosition position, boolean administrator, boolean administrativeClaims,
+                                 UUID restrictedLandId, LandMapHolder returnMap, UUID expectedLandId) {
         String locale = plugin.localeService().localeFor(player);
-        UnclaimConfirmationHolder holder = new UnclaimConfirmationHolder(position, administrator, administrativeClaims, restrictedLandId, returnMap);
+        UnclaimConfirmationHolder holder = new UnclaimConfirmationHolder(position, administrator, administrativeClaims, restrictedLandId, returnMap, expectedLandId);
         Inventory inventory = GuiText.inventory(holder, 27, plugin.localeService().message(locale, administrator ? "gui.admin-confirm-title" : "gui.unclaim-confirm-title"));
         holder.setInventory(inventory);
         inventory.setItem(11, item(Material.HOPPER, plugin.localeService().message(locale, administrator ? "gui.admin-confirm" : "gui.unclaim-confirm"), NamedTextColor.GREEN, List.of(
@@ -145,8 +153,10 @@ public final class LandMapGui {
     }
 
     private void fillMap(Inventory inventory, LandMapHolder holder, Player player, String locale) {
-        ChunkPosition currentPosition = new ChunkPosition(player.getWorld().getUID(),
-                player.getLocation().getBlockX() >> 4, player.getLocation().getBlockZ() >> 4);
+        var location = player.getLocation();
+        ChunkPosition currentPosition = new ChunkPosition(location.getWorld().getUID(),
+                location.getBlockX() >> 4, location.getBlockZ() >> 4);
+        Map<UUID, String> ownerNames = new HashMap<>();
         for (int mapZ = 0; mapZ < MAP_HEIGHT; mapZ++) {
             for (int mapX = 0; mapX < MAP_WIDTH; mapX++) {
                 int slot = mapZ * 9 + mapX;
@@ -160,7 +170,7 @@ public final class LandMapGui {
                 holder.chunksBySlot().put(slot, position);
                 inventory.setItem(
                         slot,
-                        chunkItem(locale, player, holder, land, chunkX, chunkZ, current)
+                        chunkItem(locale, player, holder, land, chunkX, chunkZ, current, ownerNames)
                 );
             }
         }
@@ -173,7 +183,8 @@ public final class LandMapGui {
             Optional<Land> land,
             int chunkX,
             int chunkZ,
-            boolean current
+            boolean current,
+            Map<UUID, String> ownerNames
     ) {
         Material material;
         NamedTextColor color;
@@ -189,8 +200,7 @@ public final class LandMapGui {
             color = NamedTextColor.LIGHT_PURPLE;
             title = land.get().name();
             status = plugin.localeService().message(locale, "gui.status-admin");
-        } else if (land.get().ownerId().equals(player.getUniqueId())
-                || !landManager.permissions(player.getUniqueId(), land.get().id()).equals(MemberPermissions.NONE)) {
+        } else if (landManager.canUseWarps(player.getUniqueId(), land.get().id())) {
             material = Material.LIME_STAINED_GLASS_PANE;
             color = NamedTextColor.GREEN;
             title = land.get().name();
@@ -209,8 +219,11 @@ public final class LandMapGui {
         if (land.isEmpty()) {
             lore.add(plugin.localeService().message(locale, "gui.click-to-claim"));
         } else {
-            String owner = Bukkit.getOfflinePlayer(land.get().ownerId()).getName();
-            lore.add(plugin.localeService().message(locale, "gui.management-owner", Map.of("name", owner == null ? "-" : owner)));
+            String owner = ownerNames.computeIfAbsent(land.get().ownerId(), id -> {
+                String name = Bukkit.getOfflinePlayer(id).getName();
+                return name == null ? "-" : name;
+            });
+            lore.add(plugin.localeService().message(locale, "gui.management-owner", Map.of("name", owner)));
             boolean removable = holder.administrator()
                     ? (landManager.typeOf(land.get()) == LandType.ADMIN) == holder.administrativeClaims()
                         && (holder.restrictedLandId() == null || holder.restrictedLandId().equals(land.get().id()))

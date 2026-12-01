@@ -2,6 +2,19 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.0.6.2-beta1] - 2026-12-01
+
+This is a development build for testing.
+
+- Preserve the current settings when `config.yml` is invalid. Block storage maintenance from clearing the active backend and save the backend selection before making a verified migration active.
+- Read database snapshots consistently during migrations. Database connections configured with `ssl: true` now require TLS.
+- Recheck the land or chunk shown in confirmations before applying administrative changes, and use the current bypass permission for protection checks.
+- Apply Safe Zone PvP and mob rules independently of entity interaction rights. Respect the world and WorldGuard PvP rules during combat.
+- Keep personal lock records consistent when checking changed blocks, and reduce the work required to validate large protection backups.
+- Process inventory transitions on the player's next tick, discard clicks on outdated views, and handle unavailable warp destinations safely.
+- Bound update downloads and verify the downloaded JAR's internal plugin version against the GitHub release. Keep the original download filename.
+- Return consistent PlaceholderAPI defaults when a player has no current location, and remove expired local combat tags during normal server operation.
+
 ## [1.0.6.1] - 2026-11-29
 
 - Check land container rights when opening or using a block inventory, including both halves of a double chest. Changes take effect live and preserve existing personal locks and sharing.

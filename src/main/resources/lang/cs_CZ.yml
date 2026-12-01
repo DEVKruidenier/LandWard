@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard bylo povoleno."
   disabled: "LandWard byl deaktivován."
 general:
+  reload-failed: "LandWard nemohl znovu načíst konfiguraci. Zkontroluj konzoli."
   reloaded: "LandWard byl znovu načten."
   no-permission: "K tomu nemáte oprávnění."
   player-only: "Tento příkaz může použít pouze hráč."

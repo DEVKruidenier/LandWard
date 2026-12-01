@@ -19,4 +19,8 @@ final class PlayerClaimInteractionAccess {
             case CONTROL -> land.protectionSettings().interactions();
         };
     }
+
+    static boolean pvpAllowed(Land land, boolean attackerMember, boolean victimMember) {
+        return land.protectionSettings().memberPvp() && attackerMember && victimMember;
+    }
 }

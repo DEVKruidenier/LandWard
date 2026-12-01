@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard увімкнено."
   disabled: "LandWard вимкнено."
 general:
+  reload-failed: "LandWard не вдалося перезавантажити конфігурацію. Перевірте консоль."
   reloaded: "LandWard перезавантажено."
   no-permission: "Ви не маєте на це дозволу."
   player-only: "цю команду може використовувати лише гравець."

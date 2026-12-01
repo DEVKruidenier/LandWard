@@ -2,6 +2,7 @@ package io.github.devkruidenier.landward.claim;
 
 import io.github.devkruidenier.landward.model.ChunkPosition;
 import io.github.devkruidenier.landward.model.ClaimedChunk;
+import io.github.devkruidenier.landward.model.EnvironmentSettings;
 import io.github.devkruidenier.landward.model.Land;
 import io.github.devkruidenier.landward.model.LandMember;
 import io.github.devkruidenier.landward.model.LandType;
@@ -28,6 +29,7 @@ public final class LandManager {
     public io.github.devkruidenier.landward.blockprotection.ProtectionIndex personalProtections() { return personalProtections; }
 
     private static final Pattern VALID_NAME = Pattern.compile("^[\\p{L}\\p{N} _-]{3,24}$");
+    private static final EnvironmentSettings LEGACY_ENVIRONMENT = EnvironmentSettings.legacy();
 
     private LandStorage storage;
     /** Defaults copied into a land when it is first created. Existing lands keep their own choices. */
@@ -140,9 +142,9 @@ public final class LandManager {
         landsById.put(land.id(), land);
         landsByOwner.put(ownerId, land);
         landsByName.put(normalizedName(name), land);
+        featuresByLand.put(land.id(), features);
         claims.put(initialPosition, land.id());
         claimCounts.put(land.id(), 1);
-        featuresByLand.put(land.id(), features);
         return new CreateResult(CreateStatus.CREATED, land);
     }
 
@@ -234,6 +236,19 @@ public final class LandManager {
         if (land == null) {
             return new UnclaimResult(UnclaimStatus.NO_LAND, null, 0);
         }
+        return unclaim(land, position, false);
+    }
+
+    /** A confirmed map unclaim may delete the selected land only if this is still its last chunk. */
+    public synchronized UnclaimResult unclaimFromMap(UUID ownerId, ChunkPosition position, UUID expectedLandId) throws StorageException {
+        Land land = landsByOwner.get(ownerId);
+        if (land == null || !land.id().equals(expectedLandId)) {
+            return new UnclaimResult(UnclaimStatus.NO_LAND, null, 0);
+        }
+        return unclaim(land, position, true);
+    }
+
+    private UnclaimResult unclaim(Land land, ChunkPosition position, boolean deleteLast) throws StorageException {
         UUID claimOwner = claims.get(position);
         if (claimOwner == null) {
             return new UnclaimResult(UnclaimStatus.UNCLAIMED, null, claimCount(land.id()));
@@ -243,7 +258,9 @@ public final class LandManager {
         }
         int count = claimCount(land.id());
         if (count <= 1) {
-            return new UnclaimResult(UnclaimStatus.LAST_CHUNK, land, count);
+            if (!deleteLast) return new UnclaimResult(UnclaimStatus.LAST_CHUNK, land, count);
+            deleteLand(land);
+            return new UnclaimResult(UnclaimStatus.UNCLAIMED_SUCCESS, land, 0);
         }
         storage.deleteClaim(new ClaimedChunk(position, land.id()));
         forgetPersonalChunk(land.id(), position);
@@ -261,6 +278,22 @@ public final class LandManager {
         return Optional.of(land);
     }
 
+    /** A confirmation may only delete the land originally selected by this owner. */
+    public synchronized Optional<Land> deleteOwnedLand(UUID ownerId, UUID expectedLandId) throws StorageException {
+        Land land = landsById.get(expectedLandId);
+        if (land == null || isAdministrative(land) || !land.ownerId().equals(ownerId)) return Optional.empty();
+        deleteLand(land);
+        return Optional.of(land);
+    }
+
+    /** Administrators select a player land by its identity, independent of ownership changes. */
+    public synchronized Optional<Land> deletePlayerLandById(UUID landId) throws StorageException {
+        Land land = landsById.get(landId);
+        if (land == null || isAdministrative(land)) return Optional.empty();
+        deleteLand(land);
+        return Optional.of(land);
+    }
+
     /** Deletes the complete server-owned Safe Zone land and every administrative chunk in it. */
     public synchronized Optional<Land> deleteAdministrativeLand() throws StorageException {
         Land land = administrativeLand().orElse(null);
@@ -269,12 +302,20 @@ public final class LandManager {
         return Optional.of(land);
     }
 
+    /** A confirmation for a previous Safe Zone cannot delete a new Safe Zone. */
+    public synchronized Optional<Land> deleteAdministrativeLand(UUID expectedLandId) throws StorageException {
+        Land land = landsById.get(expectedLandId);
+        if (land == null || !isAdministrative(land)) return Optional.empty();
+        deleteLand(land);
+        return Optional.of(land);
+    }
+
     private void deleteLand(Land land) throws StorageException {
         storage.deleteLand(land.id());
         personalCleanup.accept(land.id(),null);
         personalProtections.prune(p -> !p.landId().equals(land.id()), p -> !p.landId().equals(land.id()));
-        featuresByLand.remove(land.id());
         claims.entrySet().removeIf(entry -> entry.getValue().equals(land.id()));
+        featuresByLand.remove(land.id());
         claimCounts.remove(land.id());
         landsById.remove(land.id());
         landsByOwner.remove(land.ownerId());
@@ -285,8 +326,14 @@ public final class LandManager {
 
     /** Removes a claim regardless of ownership. Intended only for the protected administrator GUI. */
     public synchronized AdminUnclaimResult adminUnclaim(ChunkPosition position) throws StorageException {
-        UUID landId = claims.get(position);
-        if (landId == null) return new AdminUnclaimResult(AdminUnclaimStatus.UNCLAIMED, null, 0);
+        return adminUnclaim(position, claims.get(position));
+    }
+
+    /** Rechecks the selected claim inside the write lock before removing it. */
+    public synchronized AdminUnclaimResult adminUnclaim(ChunkPosition position, UUID landId) throws StorageException {
+        if (landId == null || !landId.equals(claims.get(position))) {
+            return new AdminUnclaimResult(AdminUnclaimStatus.UNCLAIMED, null, 0);
+        }
         Land land = landsById.get(landId);
         int count = claimCount(landId);
         if (count <= 1) {
@@ -307,8 +354,21 @@ public final class LandManager {
 
     public io.github.devkruidenier.landward.model.LandFeatures features(UUID landId) {
         if (!landsById.containsKey(landId)) throw new IllegalArgumentException("Unknown land");
-        return featuresByLand.getOrDefault(landId, new io.github.devkruidenier.landward.model.LandFeatures(landId,
-                io.github.devkruidenier.landward.model.EnvironmentSettings.legacy(), List.of()));
+        var features = featuresByLand.get(landId);
+        return features != null ? features :
+                new io.github.devkruidenier.landward.model.LandFeatures(landId, LEGACY_ENVIRONMENT, List.of());
+    }
+
+    /**
+     * Hot-path environmental decision. A concurrently removed claim or land is
+     * simply unclaimed; a legacy land without a feature record uses its historic rules.
+     */
+    public boolean environmentAllows(ChunkPosition position, EnvironmentSettings.Rule rule) {
+        UUID landId = claims.get(position);
+        if (landId == null) return true;
+        var features = featuresByLand.get(landId);
+        if (features != null) return features.environment().allows(rule);
+        return !landId.equals(claims.get(position)) || LEGACY_ENVIRONMENT.allows(rule);
     }
 
     public synchronized void environment(UUID landId, io.github.devkruidenier.landward.model.EnvironmentSettings settings) throws StorageException {
@@ -690,6 +750,17 @@ public final class LandManager {
     public synchronized void forgetPersonal(java.util.List<io.github.devkruidenier.landward.blockprotection.BlockKey> positions) throws StorageException {
         storage.writeBlockProtections(List.of(),List.of(),List.of(),positions);
         positions.forEach(personalProtections::forget);
+    }
+
+    /** A delayed block validation can discard only the protection state it inspected. */
+    public synchronized void forgetPersonalIfCurrent(
+            io.github.devkruidenier.landward.blockprotection.BlockKey position,
+            io.github.devkruidenier.landward.blockprotection.BlockProtection lock,
+            io.github.devkruidenier.landward.blockprotection.BlockPlacement placement) throws StorageException {
+        if (java.util.Objects.equals(lock, personalProtections.at(position))
+                && java.util.Objects.equals(placement, personalProtections.placement(position))) {
+            forgetPersonal(List.of(position));
+        }
     }
     public synchronized io.github.devkruidenier.landward.blockprotection.BlockProtection protect(
             io.github.devkruidenier.landward.blockprotection.ProtectionActor actor, UUID landId, String material,

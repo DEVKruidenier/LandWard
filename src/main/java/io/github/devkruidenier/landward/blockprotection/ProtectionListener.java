@@ -770,12 +770,15 @@ public final class ProtectionListener implements Listener {
             key.x() >> 4,
             key.z() >> 4,
             () -> {
+              if (!Objects.equals(lock, lands.personalProtections().at(key))
+                  || !Objects.equals(placed, lands.personalProtections().placement(key)))
+                return false;
               if (!block.getType().name().equals(material)
                   || lock != null
                       && ProtectionBlocks.supported(block.getType())
                       && !Set.copyOf(ProtectionBlocks.part(block).unit())
                           .equals(Set.copyOf(lock.blocks())))
-                service.observe(List.of(), List.of(key), null);
+                service.observeInvalidBlock(key, lock, placed);
               return true;
             });
   }

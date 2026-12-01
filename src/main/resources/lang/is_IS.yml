@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard hefur verið virkjað."
   disabled: "LandWard hefur verið óvirkt."
 general:
+  reload-failed: "LandWard gat ekki endurhlaðið stillingunum. Athugaðu stjórnborðið."
   reloaded: "LandWard hefur verið endurhlaðinn."
   no-permission: "Þú hefur ekki leyfi til að gera það."
   player-only: "Þessi skipun getur aðeins verið notuð af leikmanni."

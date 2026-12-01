@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard on otettu käyttöön."
   disabled: "LandWard on poistettu käytöstä."
 general:
+  reload-failed: "LandWard ei voinut ladata asetuksia uudelleen. Tarkista konsoli."
   reloaded: "LandWard on ladattu uudelleen."
   no-permission: "Sinulla ei ole lupaa tehdä niin."
   player-only: "Vain pelaaja voi käyttää tätä komentoa."

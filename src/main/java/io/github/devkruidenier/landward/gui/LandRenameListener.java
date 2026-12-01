@@ -5,7 +5,6 @@ import io.github.devkruidenier.landward.claim.LandManager;
 import io.github.devkruidenier.landward.command.LandCommand;
 import io.github.devkruidenier.landward.storage.StorageException;
 import org.bukkit.Material;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -22,9 +21,7 @@ import org.bukkit.inventory.view.AnvilView;
 
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 import java.util.UUID;
-import org.bukkit.inventory.MenuType;
 import org.bukkit.event.inventory.InventoryDragEvent;
 
 /** Provides native anvil text entry for both creating and renaming a land. */
@@ -64,6 +61,7 @@ public final class LandRenameListener implements Listener {
         // Confirm item there made its display name look like player input on
         // Spigot. The generated output in slot 2 is the only confirm action.
         player.openInventory(view);
+        if (!anvil.equals(player.getOpenInventory().getTopInventory())) sessions.remove(player.getUniqueId(), holder);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -71,7 +69,6 @@ public final class LandRenameListener implements Listener {
         RenameAnvilHolder holder = holder(event.getView());
         if (holder == null) return;
         String name = enteredName(event.getView());
-        holder.setEnteredName(name);
         if (name == null) {
             event.setResult(null);
             return;
@@ -99,12 +96,14 @@ public final class LandRenameListener implements Listener {
         event.setCancelled(true);
         if (event.getRawSlot() != 2) return;
         // Read the native Anvil text at the moment of submission. The value
-        // cached by PrepareAnvilEvent may be stale after the result item is
-        // rebuilt; it is never an authoritative fallback for a click.
+        // shown in the result item is never an authoritative fallback.
         String name = enteredName(event.getView());
         if (name == null) return;
+        GuiLayout.afterClick(event, player, plugin, () -> submit(player, holder, name));
+    }
+
+    private void submit(Player player, RenameAnvilHolder holder, String name) {
         if (holder.creating()) {
-            finish(event.getView());
             player.closeInventory();
             create(player, name);
             return;
@@ -116,16 +115,16 @@ public final class LandRenameListener implements Listener {
         }
         if (rename(player, name)) {
             if (cost > 0) player.setLevel(player.getLevel() - cost);
-            finish(event.getView());
             player.closeInventory();
         }
     }
 
     @EventHandler
     public void onAnvilClose(InventoryCloseEvent event) {
-        if (holder(event.getView()) == null) return;
+        RenameAnvilHolder holder = holder(event.getView());
+        if (holder == null) return;
         clearTemporaryItems(event.getView());
-        sessions.remove(event.getPlayer().getUniqueId());
+        sessions.remove(event.getPlayer().getUniqueId(), holder);
     }
 
     @EventHandler
@@ -154,12 +153,6 @@ public final class LandRenameListener implements Listener {
     private String enteredName(InventoryView view) {
         if (!(view instanceof AnvilView anvilView)) return null;
         return AnvilTextInput.capture(anvilView.getRenameText());
-    }
-
-    private void finish(InventoryView view) {
-        clearTemporaryItems(view);
-        RenameAnvilHolder holder = holder(view);
-        if (holder != null) holder.setEnteredName(null);
     }
 
     private void create(Player player, String name) {

@@ -12,6 +12,8 @@ import org.bukkit.event.inventory.*;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Real Bukkit inventories/click handlers, isolated claims and a synthetic viewer; no teleport allowed. */
 public final class ChunkMapServerProbe {
@@ -21,15 +23,17 @@ public final class ChunkMapServerProbe {
     private Location location;
     private Player player;
     private int checks;
-    public static int run(LandWardPlugin plugin) throws Exception { return new ChunkMapServerProbe().verify(plugin); }
-    private int verify(LandWardPlugin plugin) throws Exception {
+    public static CompletableFuture<Integer> run(LandWardPlugin plugin) throws Exception { return new ChunkMapServerProbe().verify(plugin); }
+    private CompletableFuture<Integer> verify(LandWardPlugin plugin) throws Exception {
         location = new Location(Bukkit.getWorlds().getFirst(), 8, 80, 8);
         var bottom = Bukkit.createInventory(null, 36);
         player = (Player)Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class}, (proxy, method, args) -> switch(method.getName()) {
             case "getUniqueId" -> owner; case "getName" -> "MapProbe"; case "getWorld" -> location.getWorld();
             case "getLocation" -> location.clone(); case "getLocale" -> "en_us";
             case "hasPermission", "isOp" -> permission[0];
-            case "openInventory" -> { top = (Inventory)args[0]; yield null; }
+            case "isOnline" -> true;
+            case "openInventory" -> { GuiLayout.forget(top); top = (Inventory)args[0]; yield view(top, bottom); }
+            case "getOpenInventory" -> view(top, bottom);
             case "getInventory" -> null;
             case "teleport", "teleportAsync" -> throw new AssertionError("Map must never teleport");
             case "closeInventory" -> null; case "hashCode" -> owner.hashCode(); case "equals" -> proxy == args[0];
@@ -38,7 +42,8 @@ public final class ChunkMapServerProbe {
         var previous = new HashMap<String,Object>();
         for (String path : List.of("claims.disabled-worlds","claims.maximum-chunks-per-land","claims.map-navigation-limit","integrations.vanilla-spawn-protection.enabled","payments.mode")) previous.put(path, plugin.getConfig().get(path));
         Files.createDirectories(plugin.getDataFolder().toPath().resolve("probe"));
-        try (var storage = new SqliteLandStorage(plugin.getDataFolder().toPath().resolve("probe").resolve(UUID.randomUUID()+".db"))) {
+        var storage = new SqliteLandStorage(plugin.getDataFolder().toPath().resolve("probe").resolve(UUID.randomUUID()+".db"));
+        try {
             plugin.getConfig().set("claims.disabled-worlds", List.of());
             plugin.getConfig().set("claims.maximum-chunks-per-land", 2);
             plugin.getConfig().set("claims.map-navigation-limit", 30);
@@ -56,63 +61,154 @@ public final class ChunkMapServerProbe {
                     && GuiLayout.action(top,slot)==-1,"Unused footer slots are black and blocked");
             check(holder().chunksBySlot().keySet().stream().allMatch(slot->slot<45),"Bottom row contains no chunk targets");
             for (int slot : new int[]{47,48,50,51}) check(GuiLayout.action(top,slot)==slot,"Direction stays in footer");
-            click(listener,bottom,51); click(listener,bottom,51);
-            click(listener,bottom,47); click(listener,bottom,48); click(listener,bottom,50); click(listener,bottom,51);
-            check(holder().viewport().offsetX()==2,"Right moves east twice");
-            check(holder().chunksBySlot().get(21).equals(new ChunkPosition(first.worldId(),1,0)),"Shifted claim target");
-            click(listener,bottom,21);
-            check(lands.claimCount(own.id())==2 && holder().viewport().offsetX()==2,"Claim targets remote cell and retains viewport");
-            click(listener,bottom,22);
-            check(lands.claimCount(own.id())==2,"Player claim limit respected");
-            click(listener,bottom,21); check(top.getHolder() instanceof UnclaimConfirmationHolder,"Remote unclaim confirmation");
-            click(listener,bottom,15); check(holder().viewport().offsetX()==2,"Cancel retains viewport");
-            click(listener,bottom,21); click(listener,bottom,11);
-            check(lands.claimCount(own.id())==1 && holder().viewport().offsetX()==2,"Confirmed unclaim retains viewport");
-            for(int i=0;i<40;i++) click(listener,bottom,51);
-            check(holder().viewport().offsetX()==30 && top.getItem(51).getType()==Material.BLACK_STAINED_GLASS_PANE,"Bounded and disabled at east edge");
-            check(Arrays.stream(top.getContents()).noneMatch(item -> item != null && item.getType()==Material.COMPASS),"No false remote compass");
-            plugin.getConfig().set("claims.map-navigation-limit",5);
-            click(listener,bottom,22); check(holder().viewport().offsetX()==5 && lands.claimCount(own.id())==1,"Reduced limit clamps stale map before edits");
-            plugin.getConfig().set("claims.map-navigation-limit",30);
             var other = lands.create(UUID.randomUUID(),"Remote Land",new ChunkPosition(first.worldId(),100,100)).land();
-            gui.openAdmin(player,other.id()); click(listener,bottom,51);
-            check(holder().viewport().center().x()==101 && holder().restrictedLandId().equals(other.id()),"Remote admin selection retained");
-            click(listener,bottom,22); check(lands.claimCount(other.id())==2,"Admin adds chunk to selected land only");
-            click(listener,bottom,22);
-            check(top.getHolder() instanceof UnclaimConfirmationHolder,"Admin remote confirmation");
             var disputed=new ChunkPosition(first.worldId(),101,100);
-            lands.adminUnclaim(disputed);
-            var replacement=lands.create(UUID.randomUUID(),"Replacement Land",disputed).land();
-            click(listener,bottom,11);
-            check(lands.landAt(disputed).orElseThrow().id().equals(replacement.id()),"Stale confirmation cannot remove a different land");
-            permission[0]=false; var prior=top; click(listener,bottom,51); check(top==prior,"Revoked admin permission cannot move"); permission[0]=true;
-            gui.openAdminClaims(player); click(listener,bottom,50); click(listener,bottom,22);
-            check(lands.landAt(new ChunkPosition(first.worldId(),0,1)).isPresent(),"Safe Zone claims displayed chunk");
-            check(holder().viewport().offsetZ()==1,"Safe Zone viewport retained");
-            if(Bukkit.getWorlds().size()>1) {
-                gui.open(player); var old=top; var oldWorld=location.getWorld(); location.setWorld(Bukkit.getWorlds().get(1));
-                click(listener,bottom,51); check(top==old,"Player world change invalidates old map"); location.setWorld(oldWorld);
+            var steps = new Steps(plugin, listener, bottom);
+            steps.click(51, 51, 47, 48, 50, 51);
+            steps.check(() -> {
+                check(holder().viewport().offsetX()==2,"Right moves east twice");
+                check(holder().chunksBySlot().get(21).equals(new ChunkPosition(first.worldId(),1,0)),"Shifted claim target");
+            });
+            steps.click(21);
+            steps.check(() -> check(lands.claimCount(own.id())==2 && holder().viewport().offsetX()==2,"Claim targets remote cell and retains viewport"));
+            steps.click(22);
+            steps.check(() -> check(lands.claimCount(own.id())==2,"Player claim limit respected"));
+            steps.click(21);
+            steps.check(() -> check(top.getHolder() instanceof UnclaimConfirmationHolder,"Remote unclaim confirmation"));
+            steps.click(15);
+            steps.check(() -> check(holder().viewport().offsetX()==2,"Cancel retains viewport"));
+            steps.click(21, 11);
+            steps.check(() -> check(lands.claimCount(own.id())==1 && holder().viewport().offsetX()==2,"Confirmed unclaim retains viewport"));
+            for(int i=0;i<28;i++) steps.click(51);
+            var atEdge = new AtomicReference<Inventory>();
+            steps.check(() -> {
+                check(holder().viewport().offsetX()==30 && top.getItem(51).getType()==Material.BLACK_STAINED_GLASS_PANE,"Bounded and disabled at east edge");
+                check(Arrays.stream(top.getContents()).noneMatch(item -> item != null && item.getType()==Material.COMPASS),"No false remote compass");
+                atEdge.set(top);
+            });
+            steps.click(51);
+            steps.check(() -> {
+                check(top == atEdge.get(), "Blocked movement does not reopen the map");
+                plugin.getConfig().set("claims.map-navigation-limit",5);
+            });
+            steps.click(22);
+            steps.check(() -> {
+                check(holder().viewport().offsetX()==5 && lands.claimCount(own.id())==1,"Reduced limit clamps stale map before edits");
+                plugin.getConfig().set("claims.map-navigation-limit",30);
+                gui.openAdmin(player,other.id());
+            });
+            steps.click(51);
+            steps.check(() -> check(holder().viewport().center().x()==101 && holder().restrictedLandId().equals(other.id()),"Remote admin selection retained"));
+            steps.click(22);
+            steps.check(() -> check(lands.claimCount(other.id())==2,"Admin adds chunk to selected land only"));
+            steps.click(22);
+            steps.check(() -> {
+                check(top.getHolder() instanceof UnclaimConfirmationHolder,"Admin remote confirmation");
+                try {
+                    lands.adminUnclaim(disputed);
+                    lands.create(UUID.randomUUID(),"Replacement Land",disputed);
+                } catch (Exception exception) { throw new java.util.concurrent.CompletionException(exception); }
+            });
+            steps.click(11);
+            steps.check(() -> {
+                check(lands.landAt(disputed).orElseThrow().name().equals("Replacement Land"),"Stale confirmation cannot remove a different land");
+                permission[0]=false;
+            });
+            steps.click(51);
+            steps.check(() -> {
+                check(holder().viewport().offsetX()==1,"Revoked admin permission cannot move");
+                permission[0]=true;
                 gui.openAdminClaims(player);
+            });
+            steps.click(50,22);
+            steps.check(() -> {
+                check(lands.landAt(new ChunkPosition(first.worldId(),0,1)).isPresent(),"Safe Zone claims displayed chunk");
+                check(holder().viewport().offsetZ()==1,"Safe Zone viewport retained");
+            });
+            if(Bukkit.getWorlds().size()>1) {
+                steps.check(() -> {
+                    gui.open(player);
+                    location.setWorld(Bukkit.getWorlds().get(1));
+                });
+                steps.click(51);
+                steps.check(() -> {
+                    check(holder().viewport().offsetX()==0,"Player world change invalidates old map");
+                    location.setWorld(Bukkit.getWorlds().getFirst());
+                    gui.openAdminClaims(player);
+                });
             }
-            plugin.getConfig().set("claims.disabled-worlds",List.of(location.getWorld().getName()));
-            prior=top; click(listener,bottom,51); check(top==prior,"Disabled world blocks movement");
-        } finally { previous.forEach((key,value)->plugin.getConfig().set(key,value)); GuiLayout.forget(top); }
-        return checks;
+            steps.check(() -> plugin.getConfig().set("claims.disabled-worlds",List.of(location.getWorld().getName())));
+            steps.click(51);
+            steps.check(() -> check(holder().viewport().offsetX()==0,"Disabled world blocks movement"));
+            steps.check(() -> {
+                plugin.getConfig().set("claims.disabled-worlds", List.of());
+                click(listener, bottom, 51);
+                gui.open(player);
+            });
+            steps.tick();
+            steps.check(() -> check(holder().viewport().offsetX()==0 && !holder().administrator(), "Queued click cannot change a newly opened menu"));
+            return steps.result.thenApply(ignored -> checks).whenComplete((result, error) -> cleanup(storage, plugin, previous));
+        } catch (Throwable error) {
+            cleanup(storage, plugin, previous);
+            throw error;
+        }
     }
+    private void cleanup(SqliteLandStorage storage, LandWardPlugin plugin, Map<String, Object> previous) {
+        try {
+            storage.close();
+        } catch (Exception exception) {
+            throw new java.util.concurrent.CompletionException(exception);
+        } finally {
+            previous.forEach((key,value)->plugin.getConfig().set(key,value));
+            GuiLayout.forget(top);
+        }
+    }
+
+    private final class Steps {
+        private final LandWardPlugin plugin;
+        private final LandMapListener listener;
+        private final Inventory bottom;
+        private CompletableFuture<Void> result = CompletableFuture.completedFuture(null);
+
+        private Steps(LandWardPlugin plugin, LandMapListener listener, Inventory bottom) {
+            this.plugin = plugin;
+            this.listener = listener;
+            this.bottom = bottom;
+        }
+
+        private void click(int... slots) {
+            for (int slot : slots) {
+                check(() -> ChunkMapServerProbe.this.click(listener, bottom, slot));
+                tick();
+            }
+        }
+
+        private void check(Runnable check) { result = result.thenRun(check); }
+        private void tick() {
+            result = result.thenCompose(ignored -> {
+                var next = new CompletableFuture<Void>();
+                plugin.scheduler().global(() -> next.complete(null));
+                return next;
+            });
+        }
+    }
+
     private LandMapHolder holder() { return (LandMapHolder)top.getHolder(); }
     private void click(LandMapListener listener, Inventory bottom, int slot) {
         Inventory current=top;
         int raw = -1;
         for (int index=0;index<current.getSize();index++) if (GuiLayout.action(current,index)==slot) { raw=index; break; }
         if (raw<0) throw new AssertionError("Missing action " + slot);
-        var view=(InventoryView)Proxy.newProxyInstance(InventoryView.class.getClassLoader(),new Class<?>[]{InventoryView.class},(proxy,method,args)->switch(method.getName()) {
+        var event=new InventoryClickEvent(view(current, bottom),InventoryType.SlotType.CONTAINER,raw,ClickType.LEFT,InventoryAction.PICKUP_ALL);
+        listener.onClick(event); check(event.isCancelled(),"Every click cancelled");
+    }
+    private InventoryView view(Inventory current, Inventory bottom) {
+        return (InventoryView)Proxy.newProxyInstance(InventoryView.class.getClassLoader(),new Class<?>[]{InventoryView.class},(proxy,method,args)->switch(method.getName()) {
             case "getTopInventory" -> current; case "getBottomInventory" -> bottom; case "getPlayer" -> player;
             case "getType" -> InventoryType.CHEST; case "getInventory" -> (int)args[0]<current.getSize()?current:bottom;
             case "convertSlot" -> args[0]; case "getSlotType" -> InventoryType.SlotType.CONTAINER;
             case "getItem" -> current.getItem((int)args[0]); default -> null;
         });
-        var event=new InventoryClickEvent(view,InventoryType.SlotType.CONTAINER,raw,ClickType.LEFT,InventoryAction.PICKUP_ALL);
-        listener.onClick(event); check(event.isCancelled(),"Every click cancelled");
     }
     private void check(boolean condition,String detail) { checks++; if(!condition) throw new AssertionError(detail); }
 }

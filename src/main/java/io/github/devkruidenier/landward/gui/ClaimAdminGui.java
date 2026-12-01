@@ -140,6 +140,7 @@ public final class ClaimAdminGui {
     public void openAdminLandDeleteConfirmation(Player player) {
         String locale = plugin.localeService().localeFor(player);
         ClaimAdminHolder holder = holder(ClaimAdminHolder.Screen.ADMIN_LAND_DELETE_CONFIRM, locale, 27, "gui.admin-confirm-title");
+        lands.administrativeLand().ifPresent(land -> holder.selectedLandId(land.id()));
         Inventory inventory = holder.getInventory();
         inventory.setItem(11, item(Material.HOPPER, plugin.localeService().message(locale, "gui.admin-confirm"), NamedTextColor.RED,
                 List.of(plugin.localeService().message(locale, "gui.hint-delete-safezones"),

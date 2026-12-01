@@ -11,16 +11,17 @@ final class VersionComparator {
     }
 
     static boolean isNewer(String candidate, String current) {
-        int[] candidateParts = parse(candidate);
-        int[] currentParts = parse(current);
+        Matcher next = VERSION.matcher(candidate == null ? "" : candidate.trim());
+        Matcher installed = VERSION.matcher(current == null ? "" : current.trim());
+        if (!next.matches() || !installed.matches()) return false;
+        int[] candidateParts = parse(next);
+        int[] currentParts = parse(installed);
+        if (candidateParts == null || currentParts == null) return false;
         for (int index = 0; index < candidateParts.length; index++) {
             if (candidateParts[index] != currentParts[index]) {
                 return candidateParts[index] > currentParts[index];
             }
         }
-        Matcher next = VERSION.matcher(candidate == null ? "" : candidate.trim());
-        Matcher installed = VERSION.matcher(current == null ? "" : current.trim());
-        if (!next.matches() || !installed.matches()) return false;
         String a = next.group(5), b = installed.group(5);
         if ("SNAPSHOT".equalsIgnoreCase(a) || "SNAPSHOT".equalsIgnoreCase(b)) return false;
         if (a == null || b == null) return a == null && b != null;
@@ -36,12 +37,12 @@ final class VersionComparator {
         return false;
     }
 
-    private static int[] parse(String version) {
-        Matcher matcher = VERSION.matcher(version == null ? "" : version.trim());
-        if (!matcher.matches()) {
-            return new int[]{0, 0, 0, 0};
+    private static int[] parse(Matcher matcher) {
+        try {
+            return new int[]{part(matcher, 1), part(matcher, 2), part(matcher, 3), part(matcher, 4)};
+        } catch (NumberFormatException invalid) {
+            return null;
         }
-        return new int[]{part(matcher, 1), part(matcher, 2), part(matcher, 3), part(matcher, 4)};
     }
 
     private static int part(Matcher matcher, int group) {

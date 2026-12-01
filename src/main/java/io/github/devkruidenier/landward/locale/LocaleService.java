@@ -12,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class LocaleService {
 
@@ -100,10 +99,10 @@ public final class LocaleService {
     }
 
     public String localeFor(CommandSender sender) {
-        if (sender instanceof Player remote && plugin.scheduler().folia() && !plugin.scheduler().owns(remote)) {
+        if (sender instanceof Player remote && !plugin.scheduler().owns(remote)) {
             var snapshot=plugin.playerSnapshots().get(remote.getUniqueId());
             if (snapshot!=null && plugin.getConfig().getBoolean("language.use-client-locale",true)) return LocaleCatalog.forClient(snapshot.locale(),plugin.getConfig().getString("language.default",FALLBACK_LOCALE));
-            return normalize(plugin.getConfig().getString("language.default",FALLBACK_LOCALE));
+            return LocaleCatalog.configured(plugin.getConfig().getString("language.default",FALLBACK_LOCALE));
         }
         if (sender instanceof Player player
                 && plugin.getConfig().getBoolean("language.use-client-locale", true)) {

@@ -41,6 +41,10 @@ import java.io.InputStreamReader;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.io.IOException;
+import java.util.Objects;
 
 public final class LandWardPlugin extends JavaPlugin {
 
@@ -63,7 +67,7 @@ public final class LandWardPlugin extends JavaPlugin {
             try {
                 copy.loadFromString(getConfig().saveToString());
                 copy.set(path, value);
-                copy.save(new File(getDataFolder(), "config.yml"));
+                writeConfig(copy, getDataFolder().toPath().resolve("config.yml"));
                 runtimeConfig = copy;
             } catch (Exception error) { throw new IllegalStateException("Could not persist LandWard configuration", error); }
         }
@@ -105,7 +109,9 @@ public final class LandWardPlugin extends JavaPlugin {
     public void onEnable() {
         scheduler = new io.github.devkruidenier.landward.platform.PlatformScheduler(this);
         saveDefaultConfig();
-        mergeNewConfigDefaults();
+        if (!mergeNewConfigDefaults()) {
+            throw new IllegalStateException("LandWard configuration could not be loaded. Repair config.yml before starting LandWard.");
+        }
 
         this.console = new LandWardConsole(this);
         this.localeService = new LocaleService(this);
@@ -143,6 +149,7 @@ public final class LandWardPlugin extends JavaPlugin {
         this.squaremapIntegration = new SquaremapIntegration(this, landManager);
         this.pl3xMapIntegration = new Pl3xMapIntegration(this, landManager);
         this.combatTags = new CombatTagService(this);
+        scheduler.globalRepeat(combatTags::pruneExpired, 1200L, 1200L);
         blueMapIntegration.registerReadinessListener();
         blueMapIntegration.sync();
         squaremapIntegration.sync();
@@ -252,11 +259,23 @@ public final class LandWardPlugin extends JavaPlugin {
 
     /** Activates a verified migration target without disconnecting players or restarting Paper. */
     public void activateMigratedStorage(LandStorage replacement, String type) throws StorageException {
-        LandStorage previous = storage;
-        landManager.replaceStorage(replacement);
-        storage = replacement;
-        setConfigValue("storage.type", type);
-        syncMapIntegrations();
+        Objects.requireNonNull(replacement, "replacement");
+        LandStorage previous;
+        synchronized (landManager) {
+            previous = storage;
+            try {
+                setConfigValue("storage.type", type);
+            } catch (IllegalStateException exception) {
+                throw new StorageException("Could not save the selected storage backend to config.yml", exception);
+            }
+            landManager.replaceStorage(replacement);
+            storage = replacement;
+        }
+        try {
+            syncMapIntegrations();
+        } catch (RuntimeException exception) {
+            getLogger().warning("Migrated storage is active, but map refresh could not be scheduled.");
+        }
         if (previous != replacement) {
             try {
                 previous.close();
@@ -320,17 +339,17 @@ public final class LandWardPlugin extends JavaPlugin {
     }
 
     /** Reloads safe runtime settings without disconnecting players or reopening storage. */
-    public void reloadLandWard() {
-        reloadConfig();
+    public boolean reloadLandWard() {
+        if (!mergeNewConfigDefaults()) return false;
         if (blockSelection != null) blockSelection.clear();
         if (blockProtectionGui != null) blockProtectionGui.closeAll();
-        mergeNewConfigDefaults();
         localeService.initialize();
         landManager.memberDefaults(playerMemberDefaults(), administrativeMemberDefaults());
         applyEnvironmentDefaults();
         syncMapIntegrations();
         updateChecker.check();
         metricsService.initialize();
+        return true;
     }
 
     private MemberPermissions playerMemberDefaults() {
@@ -385,26 +404,23 @@ public final class LandWardPlugin extends JavaPlugin {
      * Adds configuration keys introduced by a newer LandWard version without replacing
      * values that a server owner has already chosen.
      */
-    private void mergeNewConfigDefaults() {
-        synchronized (configLock) { mergeNewConfigDefaultsLocked(); }
+    private boolean mergeNewConfigDefaults() {
+        synchronized (configLock) { return mergeNewConfigDefaultsLocked(); }
     }
 
-    private void mergeNewConfigDefaultsLocked() {
+    private boolean mergeNewConfigDefaultsLocked() {
         try (InputStream resource = getResource("config.yml")) {
-            if (resource == null) return;
+            if (resource == null) throw new IOException("Missing bundled config.yml");
             File configFile = new File(getDataFolder(), "config.yml");
             // Read the file directly instead of relying on Bukkit's cached
             // configuration instance. This makes additions of an entirely new
             // section reliable during an update as well as during /claimadmin
             // reload.
-            YamlConfiguration existing = YamlConfiguration.loadConfiguration(configFile);
-            YamlConfiguration bundled = YamlConfiguration.loadConfiguration(
-                    new InputStreamReader(resource, StandardCharsets.UTF_8)
-            );
-            YamlConfiguration newBaseline = new YamlConfiguration();
-            for (String path : bundled.getKeys(true)) {
-                if (!bundled.isConfigurationSection(path)) newBaseline.set(path, bundled.get(path));
-            }
+            YamlConfiguration existing = new YamlConfiguration();
+            existing.load(configFile);
+            if (existing.getKeys(false).isEmpty()) throw new IOException("Empty config.yml");
+            YamlConfiguration bundled = new YamlConfiguration();
+            bundled.load(new InputStreamReader(resource, StandardCharsets.UTF_8));
             // Keep all values selected by the server owner, while writing the
             // bundled order, grouping and comments. New keys come from the JAR;
             // existing values remain untouched. No external defaults/baseline
@@ -420,13 +436,28 @@ public final class LandWardPlugin extends JavaPlugin {
             // This is informational metadata rather than an administrator
             // setting: always show the version of the JAR currently running.
             bundled.set("plugin-version", getDescription().getVersion());
-            bundled.save(configFile);
-            // Clean up the old internal baseline file from previous LandWard
-            // versions. It is no longer necessary for config updates.
-            Files.deleteIfExists(new File(getDataFolder(), ".config-defaults.yml").toPath());
-            reloadConfig();
+            writeConfig(bundled, configFile.toPath());
+            runtimeConfig = bundled;
+            return true;
         } catch (Exception exception) {
-            getLogger().warning("Could not merge new LandWard config defaults: " + exception.getMessage());
+            // YAML diagnostics can quote a line containing database credentials.
+            getLogger().warning("Could not load or save LandWard config.yml (" + exception.getClass().getSimpleName()
+                    + "). Check that it is readable, writable and valid YAML.");
+            return false;
+        }
+    }
+
+    private static void writeConfig(YamlConfiguration config, Path target) throws IOException {
+        Path temporary = Files.createTempFile(target.getParent(), ".landward-config-", ".tmp");
+        try {
+            config.save(temporary.toFile());
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 

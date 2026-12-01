@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard ถูกเปิดใช้งานแล้ว"
   disabled: "LandWard ถูกปิดใช้งาน"
 general:
+  reload-failed: "LandWard ไม่สามารถโหลดการตั้งค่าใหม่ได้ โปรดตรวจสอบคอนโซล"
   reloaded: "LandWard ถูกโหลดซ้ำแล้ว"
   no-permission: "คุณไม่ได้รับอนุญาตให้ทำเช่นนั้น"
   player-only: "คำสั่งนี้สามารถใช้ได้โดยผู้เล่นเท่านั้น"

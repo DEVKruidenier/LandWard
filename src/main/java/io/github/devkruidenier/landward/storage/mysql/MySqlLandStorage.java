@@ -55,7 +55,7 @@ public final class MySqlLandStorage implements LandStorage {
         config.setPoolName("LandWard-MySQL");
         config.setDriverClassName("com.mysql.cj.jdbc.Driver");
         config.setJdbcUrl("jdbc:mysql://" + host + ":" + port + "/" + database
-                + "?useUnicode=true&characterEncoding=utf8&useSSL=" + ssl
+                + "?useUnicode=true&characterEncoding=utf8&sslMode=" + (ssl ? "REQUIRED" : "DISABLED")
                 + "&serverTimezone=UTC");
         config.setUsername(username);
         config.setPassword(password);
@@ -134,6 +134,8 @@ public final class MySqlLandStorage implements LandStorage {
         List<LandMember> members = new ArrayList<>();
         List<UUID> adminLandIds = new ArrayList<>();
         try (Connection connection = connection()) {
+            connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+            connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery("SELECT id, owner_uuid, name, created_at, member_build, member_containers, member_entities, member_pvp, allow_hostile_mob_kills, allow_passive_mob_kills, allow_hostile_mob_spawns, allow_doors, allow_interactions FROM lands")) {
                 while (result.next()) {
                     lands.add(new Land(UUID.fromString(result.getString("id")), UUID.fromString(result.getString("owner_uuid")),
@@ -155,9 +157,11 @@ public final class MySqlLandStorage implements LandStorage {
                             new MemberPermissions(result.getBoolean("can_build"), result.getBoolean("can_containers"), result.getBoolean("can_entities"))));
                 }
             }
-            return new StorageSnapshot(List.copyOf(lands), List.copyOf(claims), List.copyOf(members), List.copyOf(adminLandIds), io.github.devkruidenier.landward.storage.FeatureStorage.load(connection),
+            StorageSnapshot snapshot = new StorageSnapshot(List.copyOf(lands), List.copyOf(claims), List.copyOf(members), List.copyOf(adminLandIds), io.github.devkruidenier.landward.storage.FeatureStorage.load(connection),
                     io.github.devkruidenier.landward.storage.BlockProtectionStorage.load(connection),
                     io.github.devkruidenier.landward.storage.BlockProtectionStorage.placements(connection));
+            connection.commit();
+            return snapshot;
         } catch (SQLException | IllegalArgumentException exception) {
             throw new StorageException("Could not load MySQL data", exception);
         }

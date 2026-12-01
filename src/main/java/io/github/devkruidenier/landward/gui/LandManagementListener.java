@@ -23,11 +23,22 @@ public final class LandManagementListener implements Listener {
         this.renameListener = renameListener;
     }
     @EventHandler(priority = EventPriority.HIGH) public void onClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof LandManagementHolder holder)) return;
-        event.setCancelled(true); if (!(event.getWhoClicked() instanceof Player player) || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
-        if (GuiLayout.navigation(event)) return;
-        if (GuiLayout.action(event.getView().getTopInventory(), event.getRawSlot()) < 0) return;
-        try { handle(player, holder, GuiLayout.action(event.getView().getTopInventory(), event.getRawSlot())); } catch (StorageException exception) { plugin.getLogger().warning("Could not save land GUI change: " + exception.getMessage()); player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error")); }
+        var inventory = event.getView().getTopInventory();
+        if (!(inventory.getHolder() instanceof LandManagementHolder holder)) return;
+        event.setCancelled(true);
+        int rawSlot = event.getRawSlot();
+        if (!(event.getWhoClicked() instanceof Player player) || rawSlot < 0 || rawSlot >= inventory.getSize()) return;
+        int slot = GuiLayout.action(inventory, rawSlot);
+        if (slot == -1) return;
+        GuiLayout.afterClick(event, player, plugin, () -> {
+            if (GuiLayout.navigation(player, inventory, rawSlot)) return;
+            try {
+                handle(player, holder, slot);
+            } catch (StorageException exception) {
+                plugin.getLogger().warning("Could not save land GUI change: " + exception.getMessage());
+                player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));
+            }
+        });
     }
     @EventHandler(priority = EventPriority.HIGH) public void onDrag(InventoryDragEvent event) { if (event.getView().getTopInventory().getHolder() instanceof LandManagementHolder) event.setCancelled(true); }
     private void handle(Player player, LandManagementHolder holder, int slot) throws StorageException {
@@ -47,7 +58,9 @@ public final class LandManagementListener implements Listener {
         if (holder.screen() == LandManagementHolder.Screen.MEMBER_LANDS) {
             if (slot == 53) { player.closeInventory(); return; }
             UUID landId = holder.playersBySlot().get(slot);
-            if (landId != null) landManager.land(landId).ifPresent(land -> gui.openMemberMain(player, land));
+            if (landId != null && landManager.canUseWarps(player.getUniqueId(), landId)) {
+                landManager.land(landId).ifPresent(land -> gui.openMemberMain(player, land));
+            }
             return;
         }
         if (holder.screen() == LandManagementHolder.Screen.MAIN) {
@@ -64,19 +77,19 @@ public final class LandManagementListener implements Listener {
             return;
         }
         if (holder.screen() == LandManagementHolder.Screen.LAND_DELETE_CONFIRM) {
-            if (slot == 11) {
+            if (slot == 11 && holder.selectedLandId() != null) {
                 if (plugin.combatTags().blocksClaimAbandon(player)) {
                     player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "combat.claim-abandon-blocked"));
                     gui.openMain(player);
                     return;
                 }
-                var land = landManager.deleteOwnedLand(player.getUniqueId());
+                var land = landManager.deleteOwnedLand(player.getUniqueId(), holder.selectedLandId());
                 if (land.isPresent()) {
                     plugin.syncMapIntegrations();
                     plugin.refreshAnalyticsIntegration();
                     player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "gui.management-delete-land-complete", java.util.Map.of("name", land.get().name())));
                 }
-                gui.openWelcome(player);
+                gui.openMain(player);
             } else if (slot == 15 || slot == 26) gui.openMain(player);
             return;
         }
@@ -86,7 +99,8 @@ public final class LandManagementListener implements Listener {
             if (slot == 40) { gui.openMemberList(player); return; }
             if (slot == 43) { renameListener.begin(player); return; }
             if (slot == 53) { gui.openMain(player); return; }
-            var land = landManager.ownedBy(player.getUniqueId()).orElseThrow();
+            var land = landManager.ownedBy(player.getUniqueId()).orElse(null);
+            if (land == null) { gui.openMain(player); return; }
             MemberPermissions.Permission memberPermission = switch (slot) {
                 case 19 -> MemberPermissions.Permission.BUILD;
                 case 20 -> MemberPermissions.Permission.CONTAINERS;
@@ -145,8 +159,12 @@ public final class LandManagementListener implements Listener {
                 default -> null;
             };
             if (individualPermission != null && holder.memberId() != null) {
-                MemberPermissions current = landManager.members(landManager.ownedBy(player.getUniqueId()).orElseThrow().id()).stream()
-                        .filter(member -> member.playerId().equals(holder.memberId())).findFirst().orElseThrow().permissions();
+                var current = landManager.ownedBy(player.getUniqueId())
+                        .filter(land -> land.id().equals(holder.selectedLandId()))
+                        .flatMap(land -> landManager.members(land.id()).stream()
+                                .filter(member -> member.playerId().equals(holder.memberId())).findFirst())
+                        .map(io.github.devkruidenier.landward.model.LandMember::permissions).orElse(null);
+                if (current == null) { gui.openMain(player); return; }
                 boolean enabled = switch (individualPermission) {
                     case BUILD -> !current.build();
                     case CONTAINERS -> !current.containers();
@@ -161,7 +179,9 @@ public final class LandManagementListener implements Listener {
         if (holder.screen() == LandManagementHolder.Screen.DEFAULT_RIGHTS && slot == 26) { gui.openSettings(player); return; }
         MemberPermissions.Permission permission = switch (slot) { case 11 -> MemberPermissions.Permission.BUILD; case 13 -> MemberPermissions.Permission.CONTAINERS; case 15 -> MemberPermissions.Permission.ENTITIES; default -> null; };
         if (permission != null) {
-            var current = landManager.ownedBy(player.getUniqueId()).orElseThrow().memberPermissions();
+            var land = landManager.ownedBy(player.getUniqueId()).orElse(null);
+            if (land == null) { gui.openMain(player); return; }
+            var current = land.memberPermissions();
             boolean enabled = switch (permission) {
                 case BUILD -> !current.build();
                 case CONTAINERS -> !current.containers();

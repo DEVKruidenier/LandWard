@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard a fost activat."
   disabled: "LandWard a fost dezactivat."
 general:
+  reload-failed: "LandWard nu a putut reîncărca configurația. Verifică consola."
   reloaded: "LandWard a fost reîncărcat."
   no-permission: "Nu aveți permisiunea să faceți asta."
   player-only: "Această comandă poate fi folosită numai de un jucător."

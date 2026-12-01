@@ -65,4 +65,13 @@ class PlayerClaimInteractionAccessTest {
         assertTrue(PlayerClaimInteractionAccess.allowed(other, enabled, MemberPermissions.NONE, true, CONTROL));
         assertFalse(PlayerClaimInteractionAccess.allowed(other, enabled, MemberPermissions.NONE, true, CONTAINER));
     }
+
+    @Test void landPvpRequiresMembershipAndTheLandPvpSetting() {
+        var enabled = new Land(denied.id(), owner, denied.name(), Instant.EPOCH,
+                MemberPermissions.NONE, denied.protectionSettings().with(LandProtectionSettings.Setting.MEMBER_PVP, true));
+        assertTrue(PlayerClaimInteractionAccess.pvpAllowed(enabled, true, true));
+        assertFalse(PlayerClaimInteractionAccess.pvpAllowed(enabled, true, false));
+        assertFalse(PlayerClaimInteractionAccess.pvpAllowed(enabled, false, true));
+        assertFalse(PlayerClaimInteractionAccess.pvpAllowed(denied, true, true));
+    }
 }

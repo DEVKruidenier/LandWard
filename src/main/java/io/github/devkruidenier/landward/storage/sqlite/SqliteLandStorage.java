@@ -19,7 +19,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 public final class SqliteLandStorage implements LandStorage {
@@ -36,6 +39,7 @@ public final class SqliteLandStorage implements LandStorage {
             Class.forName("org.sqlite.JDBC");
             try (Connection connection = connection(); Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA journal_mode=WAL");
+                connection.setAutoCommit(false);
                 statement.execute("""
                         CREATE TABLE IF NOT EXISTS lands (
                             id TEXT PRIMARY KEY,
@@ -84,6 +88,7 @@ public final class SqliteLandStorage implements LandStorage {
                             FOREIGN KEY (land_id) REFERENCES lands(id) ON DELETE CASCADE
                         )
                         """);
+                connection.commit();
             }
         } catch (ClassNotFoundException | SQLException exception) {
             throw new StorageException("Could not initialize SQLite storage", exception);
@@ -97,6 +102,7 @@ public final class SqliteLandStorage implements LandStorage {
         List<LandMember> members = new ArrayList<>();
         List<UUID> adminLandIds = new ArrayList<>();
         try (Connection connection = connection()) {
+            connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement();
                  ResultSet result = statement.executeQuery("SELECT id, owner_uuid, name, created_at, member_build, member_containers, member_entities, member_pvp, allow_hostile_mob_kills, allow_passive_mob_kills, allow_hostile_mob_spawns, allow_doors, allow_interactions FROM lands")) {
                 while (result.next()) {
@@ -145,9 +151,11 @@ public final class SqliteLandStorage implements LandStorage {
                     ));
                 }
             }
-            return new StorageSnapshot(List.copyOf(lands), List.copyOf(claims), List.copyOf(members), List.copyOf(adminLandIds), io.github.devkruidenier.landward.storage.FeatureStorage.load(connection),
+            StorageSnapshot snapshot = new StorageSnapshot(List.copyOf(lands), List.copyOf(claims), List.copyOf(members), List.copyOf(adminLandIds), io.github.devkruidenier.landward.storage.FeatureStorage.load(connection),
                     io.github.devkruidenier.landward.storage.BlockProtectionStorage.load(connection),
                     io.github.devkruidenier.landward.storage.BlockProtectionStorage.placements(connection));
+            connection.commit();
+            return snapshot;
         } catch (SQLException | IllegalArgumentException exception) {
             throw new StorageException("Could not load SQLite data", exception);
         }
@@ -407,6 +415,13 @@ public final class SqliteLandStorage implements LandStorage {
         try (Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA foreign_keys=ON");
             statement.execute("PRAGMA busy_timeout=5000");
+        } catch (SQLException failure) {
+            try {
+                connection.close();
+            } catch (SQLException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
         }
         return connection;
     }
@@ -486,15 +501,18 @@ public final class SqliteLandStorage implements LandStorage {
 
     private static void ensureLandColumns(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
-            try { statement.execute("ALTER TABLE lands ADD COLUMN member_build INTEGER NOT NULL DEFAULT 1"); } catch (SQLException ignored) { }
-            try { statement.execute("ALTER TABLE lands ADD COLUMN member_containers INTEGER NOT NULL DEFAULT 1"); } catch (SQLException ignored) { }
-            try { statement.execute("ALTER TABLE lands ADD COLUMN member_entities INTEGER NOT NULL DEFAULT 1"); } catch (SQLException ignored) { }
-            try { statement.execute("ALTER TABLE lands ADD COLUMN member_pvp INTEGER NOT NULL DEFAULT 0"); } catch (SQLException ignored) { }
-            try { statement.execute("ALTER TABLE lands ADD COLUMN allow_hostile_mob_kills INTEGER NOT NULL DEFAULT 1"); } catch (SQLException ignored) { }
-            try { statement.execute("ALTER TABLE lands ADD COLUMN allow_passive_mob_kills INTEGER NOT NULL DEFAULT 1"); } catch (SQLException ignored) { }
-            try { statement.execute("ALTER TABLE lands ADD COLUMN allow_hostile_mob_spawns INTEGER NOT NULL DEFAULT 1"); } catch (SQLException ignored) { }
-            try { statement.execute("ALTER TABLE lands ADD COLUMN allow_doors INTEGER NOT NULL DEFAULT 1"); } catch (SQLException ignored) { }
-            try { statement.execute("ALTER TABLE lands ADD COLUMN allow_interactions INTEGER NOT NULL DEFAULT 1"); } catch (SQLException ignored) { }
+            Set<String> existing = new HashSet<>();
+            try (ResultSet columns = statement.executeQuery("PRAGMA table_info(lands)")) {
+                while (columns.next()) existing.add(columns.getString("name").toLowerCase(Locale.ROOT));
+            }
+            for (String column : List.of("member_build", "member_containers", "member_entities", "member_pvp",
+                    "allow_hostile_mob_kills", "allow_passive_mob_kills", "allow_hostile_mob_spawns",
+                    "allow_doors", "allow_interactions")) {
+                if (!existing.contains(column)) {
+                    int defaultValue = column.equals("member_pvp") ? 0 : 1;
+                    statement.execute("ALTER TABLE lands ADD COLUMN " + column + " INTEGER NOT NULL DEFAULT " + defaultValue);
+                }
+            }
         }
     }
 

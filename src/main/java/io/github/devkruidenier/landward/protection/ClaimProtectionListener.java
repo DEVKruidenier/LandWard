@@ -246,7 +246,8 @@ public final class ClaimProtectionListener implements Listener {
     }
 
     private boolean deniedEnvironment(Location location, io.github.devkruidenier.landward.model.EnvironmentSettings.Rule rule) {
-        return landAt(location).map(land -> !landManager.features(land.id()).environment().allows(rule)).orElse(false);
+        var world = location.getWorld();
+        return world != null && plugin.isLandWorld(world) && !landManager.environmentAllows(position(location), rule);
     }
 
     private void denyIfNeeded(
@@ -269,7 +270,7 @@ public final class ClaimProtectionListener implements Listener {
     }
 
     private boolean allowed(Player player, Land land, MemberPermissions.Permission permission) {
-        if (adminBypasses.isEnabled(player.getUniqueId())) {
+        if (hasBypass(player)) {
             return true;
         }
         MemberPermissions permissions = landManager.permissions(player.getUniqueId(), land.id());
@@ -286,58 +287,51 @@ public final class ClaimProtectionListener implements Listener {
         };
     }
 
-    private boolean adminDamageAllowed(Player player, org.bukkit.entity.Entity target, Location location) {
-        Optional<Land> land = landAt(location);
-        if (land.isEmpty() || landManager.typeOf(land.get()) != LandType.ADMIN) return false;
-        if (adminBypasses.isEnabled(player.getUniqueId()) || landManager.permissions(player.getUniqueId(), land.get().id()).entities()) return true;
-        boolean allowed = target instanceof Player
-                ? plugin.getConfig().getBoolean("admin-claims.protection.allow-pvp", false)
-                : target instanceof Enemy
-                ? plugin.getConfig().getBoolean("admin-claims.protection.allow-hostile-mob-kills", false)
-                : target instanceof Animals
-                ? plugin.getConfig().getBoolean("admin-claims.protection.allow-passive-mob-kills", true)
-                : false;
-        return allowed;
+    private boolean adminDamageAllowed(Player player, org.bukkit.entity.Entity target, Land land) {
+        var type = switch (target) {
+            case Player ignored -> SafeZoneAccess.DamageTarget.PLAYER;
+            case Enemy ignored -> SafeZoneAccess.DamageTarget.HOSTILE_MOB;
+            case Animals ignored -> SafeZoneAccess.DamageTarget.PASSIVE_MOB;
+            default -> SafeZoneAccess.DamageTarget.OTHER_ENTITY;
+        };
+        boolean publicAllowed = switch (type) {
+            case PLAYER -> plugin.getConfig().getBoolean("admin-claims.protection.allow-pvp", false);
+            case HOSTILE_MOB -> plugin.getConfig().getBoolean("admin-claims.protection.allow-hostile-mob-kills", false);
+            case PASSIVE_MOB -> plugin.getConfig().getBoolean("admin-claims.protection.allow-passive-mob-kills", true);
+            case OTHER_ENTITY -> plugin.getConfig().getBoolean("admin-claims.protection.allow-entities", false);
+        };
+        return SafeZoneAccess.damageAllowed(type, landManager.permissions(player.getUniqueId(), land.id()), publicAllowed);
     }
 
     private void handleEntityDamage(Player player, org.bukkit.entity.Entity target, Location location, java.util.function.Consumer<Boolean> cancellation) {
         Optional<Land> optionalLand = landAt(location);
         if (optionalLand.isEmpty()) return;
         Land land = optionalLand.get();
-        if (landManager.typeOf(land) == LandType.ADMIN) {
-            if (adminDamageAllowed(player, target, location)) return;
-            if (target instanceof Player victim && combatTags.mayFightInClaim(player, victim)) return;
-            // Entity interactions must not override separate PvP or mob-killing rules.
-            if (target instanceof Player || target instanceof Enemy || target instanceof Animals) {
-                deny(player, land, cancellation);
-                return;
-            }
-            denyIfNeeded(player, location, MemberPermissions.Permission.ENTITIES, cancellation);
-            return;
-        }
+        boolean administrative = landManager.typeOf(land) == LandType.ADMIN;
+        boolean bypass = hasBypass(player);
         if (target instanceof Player victim) {
-            if (playerLandPvpAllowed(player, victim, land)) return;
-            deny(player, land, cancellation);
-            return;
-        }
-        if (!playerLandMobDamageAllowed(player, target, land)) {
+            boolean localPvp = bypass || (administrative
+                    ? adminDamageAllowed(player, target, land) || combatTags.mayFightInClaim(player, victim)
+                    : playerLandPvpAllowed(player, victim, land));
+            if (!localPvp || !plugin.pvpAllowed(location)) deny(player, land, cancellation);
+        } else if (!bypass && !(administrative
+                ? adminDamageAllowed(player, target, land) : playerLandMobDamageAllowed(player, target, land))) {
             deny(player, land, cancellation);
         }
     }
 
-    /** PvP in a player land is deliberately limited to people trusted in that exact land. */
+    private boolean hasBypass(Player player) {
+        // A projectile can hit in a Folia region different from its shooter's region.
+        return (!plugin.scheduler().folia() || plugin.scheduler().owns(player)) && adminBypasses.isEnabled(player);
+    }
+
     private boolean playerLandPvpAllowed(Player attacker, Player victim, Land land) {
-        // A land may narrow PvP rules, but it must never override the world's own
-        // PvP setting (server.properties / the world's configured PvP state).
-        if (!victim.getWorld().getPVP()) return false;
-        if (adminBypasses.isEnabled(attacker.getUniqueId())) return true;
-        if (!land.protectionSettings().memberPvp()) return false;
-        return !landManager.permissions(attacker.getUniqueId(), land.id()).equals(MemberPermissions.NONE)
-                && !landManager.permissions(victim.getUniqueId(), land.id()).equals(MemberPermissions.NONE);
+        return PlayerClaimInteractionAccess.pvpAllowed(land,
+                landManager.personalMember(land.id(), attacker.getUniqueId()),
+                landManager.personalMember(land.id(), victim.getUniqueId()));
     }
 
     private boolean playerLandMobDamageAllowed(Player player, org.bukkit.entity.Entity target, Land land) {
-        if (adminBypasses.isEnabled(player.getUniqueId())) return true;
         if (!landManager.permissions(player.getUniqueId(), land.id()).entities()) return false;
         LandProtectionSettings settings = land.protectionSettings();
         if (target instanceof Enemy) return settings.hostileMobKills();

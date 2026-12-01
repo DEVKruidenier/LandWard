@@ -1,15 +1,12 @@
 # LandWard
 
-LandWard 1.0.6.0 adds optional [Personal Block Protection](https://github.com/DEVKruidenier/LandWard/wiki/Block-Protection) for private and shared access to individual blocks in player lands. Container or door permissions and personal locks both apply. Sharing a lock leaves the member’s land permissions intact.
-
-Update staging and PlaceholderAPI behavior are documented in the
-[Wiki](https://github.com/DEVKruidenier/LandWard/wiki).
-
 **Simple land claims. Reliable protection.**
 
 LandWard is an open-source chunk-claiming plugin for Paper, Purpur, Bukkit, Folia and Spigot survival servers. It
 uses a visual in-game map instead of claim tools, selection wands, or mandatory
 economies.
+
+Optional [Personal Block Protection](https://github.com/DEVKruidenier/LandWard/wiki/Block-Protection) lets players lock individual blocks or share access with land members. Container and door permissions still apply.
 
 ## Servers using LandWard
 

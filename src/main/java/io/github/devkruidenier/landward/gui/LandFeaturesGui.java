@@ -19,7 +19,9 @@ public final class LandFeaturesGui implements Listener {
     private enum Screen { CATEGORIES, ENVIRONMENT, WARPS, WARP, DELETE }
     private static final class Holder implements InventoryHolder {
         final UUID land; final boolean admin; final Screen screen; final int page; final UUID warp;
-        final Map<Integer, UUID> entries = new java.util.concurrent.ConcurrentHashMap<>(); Inventory inventory;
+        final Map<Integer, UUID> entries = new HashMap<>();
+        Inventory inventory;
+        boolean ownerActions;
         Holder(UUID land, boolean admin, Screen screen, int page, UUID warp) {
             this.land = land; this.admin = admin; this.screen = screen; this.page = page; this.warp = warp;
         }
@@ -43,14 +45,15 @@ public final class LandFeaturesGui implements Listener {
     }
     private boolean manages(Player player, Holder holder) {
         return authorized(player, holder.land, holder.admin) && (holder.admin
-                || lands.land(holder.land).orElseThrow().ownerId().equals(player.getUniqueId()));
+                || lands.land(holder.land).map(land -> land.ownerId().equals(player.getUniqueId())).orElse(false));
     }
     private void open(Player player, Holder holder) {
         if (!authorized(player, holder.land, holder.admin)) { player.closeInventory(); return; }
         boolean owner = !holder.admin && manages(player, holder);
+        holder.ownerActions = owner;
         int size = holder.screen == Screen.ENVIRONMENT ? 36 : holder.screen == Screen.WARPS ? 54 : 27;
         holder.inventory = Bukkit.createInventory(holder, size, text(player, holder.screen == Screen.ENVIRONMENT ? "features.environment" : holder.screen == Screen.CATEGORIES ? "features.categories" : "warps.title"));
-        for (int slot = 0; slot < size; slot++) holder.inventory.setItem(slot, item(player, Material.GRAY_STAINED_GLASS_PANE, " ", List.of()));
+        GuiLayout.fill(holder.inventory);
         holder.inventory.setItem(size - 9, button(player, Material.ARROW, "gui.management-back", "features.back-hint"));
         holder.inventory.setItem(size - 1, button(player, Material.BARRIER, "gui.close", "features.close-hint"));
         switch (holder.screen) {
@@ -116,21 +119,23 @@ public final class LandFeaturesGui implements Listener {
         Input input = inputs.get(player.getUniqueId());
         if (input != null && event.getView().getTopInventory().equals(input.view().getTopInventory())) {
             event.setCancelled(true);
-            if (event.getRawSlot() == 2) submit(player, input);
+            if (event.getRawSlot() == 2) {
+                String name = AnvilTextInput.capture(input.view().getRenameText());
+                if (name != null) GuiLayout.afterClick(event, player, plugin, () -> submit(player, input, name));
+            }
             return;
         }
         if (!(event.getView().getTopInventory().getHolder() instanceof Holder holder)) return;
         event.setCancelled(true); int slot = event.getRawSlot();
         if (slot < 0 || slot >= holder.inventory.getSize()) return;
-        if (!authorized(player, holder.land, holder.admin)) { player.closeInventory(); return; }
-        plugin.scheduler().player(player, () -> {
+        GuiLayout.afterClick(event, player, plugin, () -> {
             try { handle(player, holder, slot); }
             catch (io.github.devkruidenier.landward.storage.StorageException exception) { tell(player, "general.storage-error"); }
             catch (IllegalArgumentException | NoSuchElementException exception) { tell(player, "warps.invalid"); }
         });
     }
     private void handle(Player player, Holder holder, int slot) throws io.github.devkruidenier.landward.storage.StorageException {
-        if (!authorized(player, holder.land, holder.admin)) return;
+        if (!authorized(player, holder.land, holder.admin)) { player.closeInventory(); return; }
         if (slot == holder.inventory.getSize() - 1) { player.closeInventory(); return; }
         if (slot == holder.inventory.getSize() - 9) {
             if (holder.screen == Screen.WARPS) {
@@ -166,11 +171,10 @@ public final class LandFeaturesGui implements Listener {
                 else if (holder.entries.containsKey(slot)) open(player, new Holder(holder.land, holder.admin, Screen.WARP, holder.page, holder.entries.get(slot)));
             }
             case WARP -> {
-                boolean owner = !holder.admin && manages(player, holder);
                 if (!destinationWorldEnabled(holder.land, holder.warp)) { tell(player, "warps.unavailable"); return; }
-                if (slot == (owner ? 12 : 13)) { player.closeInventory(); teleports.begin(player, holder.land, holder.warp, holder.admin); }
-                else if (slot == 13 && !holder.admin && manages(player, holder)) input(player, holder.land, holder.warp);
-                else if (slot == 14 && !holder.admin && manages(player, holder)) open(player, new Holder(holder.land, false, Screen.DELETE, holder.page, holder.warp));
+                if (slot == (holder.ownerActions ? 12 : 13)) { player.closeInventory(); teleports.begin(player, holder.land, holder.warp, holder.admin); }
+                else if (slot == 13 && holder.ownerActions && manages(player, holder)) input(player, holder.land, holder.warp);
+                else if (slot == 14 && holder.ownerActions && manages(player, holder)) open(player, new Holder(holder.land, false, Screen.DELETE, holder.page, holder.warp));
             }
             case DELETE -> {
                 if (!destinationWorldEnabled(holder.land, holder.warp)) { tell(player, "warps.unavailable"); return; }
@@ -185,7 +189,10 @@ public final class LandFeaturesGui implements Listener {
         player.closeInventory(); var view = NativeAnvilInput.create(player, text(player, warp == null ? "warps.create" : "warps.rename"));
         String seed = warp == null ? " " : lands.features(land).warps().stream().filter(value -> value.id().equals(warp)).findFirst().orElseThrow().name();
         view.getTopInventory().setItem(0, item(player, Material.NAME_TAG, seed, List.of()));
-        inputs.put(player.getUniqueId(), new Input(land, warp, view)); player.openInventory(view);
+        Input input = new Input(land, warp, view);
+        inputs.put(player.getUniqueId(), input);
+        player.openInventory(view);
+        if (!view.getTopInventory().equals(player.getOpenInventory().getTopInventory())) inputs.remove(player.getUniqueId(), input);
     }
     @EventHandler(priority = EventPriority.HIGHEST) public void prepare(PrepareAnvilEvent event) {
         Input input = inputs.get(event.getView().getPlayer().getUniqueId());
@@ -194,31 +201,30 @@ public final class LandFeaturesGui implements Listener {
         event.setResult(name == null ? null : item((Player)event.getView().getPlayer(), Material.NAME_TAG, name, List.of(text((Player)event.getView().getPlayer(), "gui.anvil-confirm"))));
         input.view().setRepairCost(0); input.view().setMaximumRepairCost(Integer.MAX_VALUE);
     }
-    private void submit(Player player, Input input) {
-        String name = AnvilTextInput.capture(input.view().getRenameText()); if (name == null) return;
-        inputs.remove(player.getUniqueId()); input.view().getTopInventory().clear();
-        plugin.scheduler().player(player, () -> {
-            player.closeInventory();
-            if (!authorized(player, input.land(), false)) return;
-            if (input.warp() != null && !destinationWorldEnabled(input.land(), input.warp())) { tell(player, "warps.unavailable"); return; }
-            try {
-                if (input.warp() == null) {
-                    Location location = player.getLocation();
-                    lands.addWarp(player.getUniqueId(), input.land(), new LandWarp(UUID.randomUUID(), name, location.getWorld().getUID(),
-                            location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch()),
-                            WarpTeleportService.limit(player, plugin.getConfig().getInt("teleportation.warps.base-limit", 3)));
-                } else lands.renameWarp(player.getUniqueId(), input.land(), input.warp(), name);
-            } catch (IllegalArgumentException exception) { tell(player, "warps.invalid"); }
-            catch (io.github.devkruidenier.landward.storage.StorageException exception) { tell(player, "general.storage-error"); }
-            open(player, new Holder(input.land(), false, Screen.WARPS, 0, null));
-        });
+    private void submit(Player player, Input input, String name) {
+        input.view().getTopInventory().clear();
+        player.closeInventory();
+        if (!authorized(player, input.land(), false)) return;
+        if (input.warp() != null && !destinationWorldEnabled(input.land(), input.warp())) { tell(player, "warps.unavailable"); return; }
+        try {
+            if (input.warp() == null) {
+                Location location = player.getLocation();
+                lands.addWarp(player.getUniqueId(), input.land(), new LandWarp(UUID.randomUUID(), name, location.getWorld().getUID(),
+                        location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch()),
+                        WarpTeleportService.limit(player, plugin.getConfig().getInt("teleportation.warps.base-limit", 3)));
+            } else lands.renameWarp(player.getUniqueId(), input.land(), input.warp(), name);
+        } catch (IllegalArgumentException exception) { tell(player, "warps.invalid"); }
+        catch (io.github.devkruidenier.landward.storage.StorageException exception) { tell(player, "general.storage-error"); }
+        open(player, new Holder(input.land(), false, Screen.WARPS, 0, null));
     }
     @EventHandler public void close(InventoryCloseEvent event) {
         Input input = inputs.get(event.getPlayer().getUniqueId());
-        if (input != null && input.view().getTopInventory().equals(event.getView().getTopInventory())) { input.view().getTopInventory().clear(); inputs.remove(event.getPlayer().getUniqueId()); }
+        if (input != null && input.view().getTopInventory().equals(event.getView().getTopInventory())) { input.view().getTopInventory().clear(); inputs.remove(event.getPlayer().getUniqueId(), input); }
     }
     @EventHandler public void drag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof Holder || inputs.containsKey(event.getWhoClicked().getUniqueId())) event.setCancelled(true);
+        Inventory inventory = event.getView().getTopInventory();
+        Input input = inputs.get(event.getWhoClicked().getUniqueId());
+        if (inventory.getHolder() instanceof Holder || input != null && inventory.equals(input.view().getTopInventory())) event.setCancelled(true);
     }
     private ItemStack button(Player player, Material material, String key, String hint) { return item(player, material, text(player, key), List.of(text(player, hint))); }
     private boolean destinationWorldEnabled(UUID land, UUID warp) {

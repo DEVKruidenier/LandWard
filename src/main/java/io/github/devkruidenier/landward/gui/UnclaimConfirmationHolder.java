@@ -13,6 +13,7 @@ public final class UnclaimConfirmationHolder implements InventoryHolder {
     private final boolean administrator;
     private final boolean administrativeClaims;
     private final UUID restrictedLandId;
+    private final UUID expectedLandId;
     private final LandMapHolder returnMap;
     private Inventory inventory;
 
@@ -21,15 +22,17 @@ public final class UnclaimConfirmationHolder implements InventoryHolder {
     }
 
     public UnclaimConfirmationHolder(ChunkPosition position, boolean administrator, boolean administrativeClaims, UUID restrictedLandId) {
-        this(position, administrator, administrativeClaims, restrictedLandId, null);
+        this(position, administrator, administrativeClaims, restrictedLandId, null, restrictedLandId);
     }
 
-    UnclaimConfirmationHolder(ChunkPosition position, boolean administrator, boolean administrativeClaims, UUID restrictedLandId, LandMapHolder returnMap) {
+    UnclaimConfirmationHolder(ChunkPosition position, boolean administrator, boolean administrativeClaims, UUID restrictedLandId,
+                              LandMapHolder returnMap, UUID expectedLandId) {
         this.position = position;
         this.administrator = administrator;
         this.administrativeClaims = administrativeClaims;
         this.restrictedLandId = restrictedLandId;
         this.returnMap = returnMap;
+        this.expectedLandId = expectedLandId;
     }
 
     public ChunkPosition position() {
@@ -39,6 +42,7 @@ public final class UnclaimConfirmationHolder implements InventoryHolder {
     boolean administrator() { return administrator; }
     boolean administrativeClaims() { return administrativeClaims; }
     UUID restrictedLandId() { return restrictedLandId; }
+    UUID expectedLandId() { return expectedLandId; }
     LandMapHolder returnMap() { return returnMap; }
 
     void setInventory(Inventory inventory) {

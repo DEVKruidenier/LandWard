@@ -12,8 +12,10 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -57,8 +59,7 @@ public final class StorageMigrationService {
         target.initialize();
         context.phase="INSPECT_TARGET";
         StorageSnapshot targetBefore = target.load();
-        Path backup = backupDirectory.resolve("landward-" + source.type().toLowerCase(Locale.ROOT) + "-to-"
-                + target.type().toLowerCase(Locale.ROOT) + "-" + BACKUP_TIME.format(LocalDateTime.now(clock)) + ".lwbak");
+        Path backup = backupPath(source.type() + "-to-" + target.type());
         context.backup=backup;
         context.phase="WRITE_BACKUP";
         backups.write(backup, sourceSnapshot);
@@ -97,13 +98,18 @@ public final class StorageMigrationService {
         target.initialize();
         StorageSnapshot snapshot = target.load();
         if (isEmpty(snapshot)) return new ClearResult(null, 0, 0, 0, true);
-        Path backup = backupDirectory.resolve("landward-" + target.type().toLowerCase(Locale.ROOT) + "-before-clear-"
-                + BACKUP_TIME.format(LocalDateTime.now(clock)) + ".lwbak");
+        Path backup = backupPath(target.type() + "-before-clear");
         backups.write(backup, snapshot);
         if (!sameSnapshot(snapshot, backups.read(backup))) throw new StorageException("The target backup could not be verified", null);
         target.clearSnapshotAtomically();
         if (!isEmpty(target.load())) throw new StorageException("Target verification failed after clearing", null);
         return new ClearResult(backup, snapshot.lands().size(), snapshot.claims().size(), snapshot.members().size(), false);
+    }
+
+    private Path backupPath(String operation) {
+        String timestamp = BACKUP_TIME.format(LocalDateTime.now(clock));
+        return backupDirectory.resolve("landward-" + operation.toLowerCase(Locale.ROOT) + "-" + timestamp
+                + "-" + UUID.randomUUID().toString().substring(0, 8) + ".lwbak");
     }
 
     private void validate(StorageSnapshot snapshot) throws StorageException {
@@ -116,20 +122,22 @@ public final class StorageMigrationService {
             if (!admins.contains(land.id()) && !owners.add(land.ownerId())) throw new StorageException("Source has duplicate player land owners", null);
         }
         if (!landIds.containsAll(admins)) throw new StorageException("Source references an unknown administrative land", null);
+        Map<ChunkPosition, UUID> claimsByPosition = new HashMap<>();
+        for (ClaimedChunk claim : snapshot.claims()) {
+            if (!landIds.contains(claim.landId())) throw new StorageException("Source claim references an unknown land", null);
+            if (claimsByPosition.putIfAbsent(claim.position(), claim.landId()) != null) {
+                throw new StorageException("Source has duplicate claim positions", null);
+            }
+        }
         Set<UUID> featureLands = new HashSet<>();
         Set<UUID> warpIds = new HashSet<>();
         for (var features : snapshot.features()) {
             if (!landIds.contains(features.landId()) || !featureLands.add(features.landId())) throw new StorageException("Invalid feature land reference", null);
             for (var warp : features.warps()) {
-                if (admins.contains(features.landId()) || !warpIds.add(warp.id()) || snapshot.claims().stream().noneMatch(
-                        claim -> claim.landId().equals(features.landId()) && claim.position().equals(warp.chunk())))
+                if (admins.contains(features.landId()) || !warpIds.add(warp.id())
+                        || !features.landId().equals(claimsByPosition.get(warp.chunk())))
                     throw new StorageException("Invalid warp destination or identity", null);
             }
-        }
-        Set<ChunkPosition> positions = new HashSet<>();
-        for (ClaimedChunk claim : snapshot.claims()) {
-            if (!landIds.contains(claim.landId())) throw new StorageException("Source claim references an unknown land", null);
-            if (!positions.add(claim.position())) throw new StorageException("Source has duplicate claim positions", null);
         }
         Set<String> memberKeys = new HashSet<>();
         for (LandMember member : snapshot.members()) {

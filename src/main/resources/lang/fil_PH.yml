@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard ay pinagana."
   disabled: "Ang LandWard ay hindi pinagana."
 general:
+  reload-failed: "Hindi na-load muli ng LandWard ang configuration. Tingnan ang console."
   reloaded: "Na-reload ang LandWard."
   no-permission: "Wala kang pahintulot na gawin iyon."
   player-only: "Ang utos na ito ay maaari lamang gamitin ng isang manlalaro."
@@ -247,7 +248,7 @@ startup:
   header: "LandWard {version}"
   storage: "Imbakan: {type}"
   claims: "Nag-load ng mga protektadong tipak: {count}"
-  language: "Console language: {locale}"
+  language: "Wika ng console: {locale}"
   metrics: "Mga hindi kilalang sukatan: {status}"
   update-check: "Update check: {status}"
   status-enabled: "pinagana"

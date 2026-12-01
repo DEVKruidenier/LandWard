@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard 已启用。"
   disabled: "LandWard 已禁用。"
 general:
+  reload-failed: "LandWard 无法重新加载配置。请查看控制台。"
   reloaded: "LandWard 已重新加载。"
   no-permission: "你没有执行此操作的权限。"
   player-only: "此命令只能由玩家使用。"

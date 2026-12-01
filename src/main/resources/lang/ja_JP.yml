@@ -2,6 +2,7 @@ plugin:
   enabled: "LandWard を有効化しました。"
   disabled: "LandWard を無効化しました。"
 general:
+  reload-failed: "LandWard の設定を再読み込みできませんでした。コンソールを確認してください。"
   reloaded: "LandWard を再読み込みしました。"
   no-permission: "この操作を行う権限がありません。"
   player-only: "このコマンドはプレイヤーのみ使用できます。"
