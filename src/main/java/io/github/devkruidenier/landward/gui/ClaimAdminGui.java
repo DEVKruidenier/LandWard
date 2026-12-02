@@ -38,7 +38,6 @@ public final class ClaimAdminGui {
         inventory.setItem(20, item(Material.HOPPER, plugin.localeService().message(locale, "gui.admin-confirm"), NamedTextColor.RED,
                 List.of(plugin.localeService().message(locale, "gui.hint-delete-safezones"),
                         plugin.localeService().message(locale, "gui.unclaim-warning"))));
-        inventory.setItem(26, item(Material.ARROW, plugin.localeService().message(locale, "gui.management-back"), NamedTextColor.YELLOW, List.of()));
         GuiLayout.open(player, inventory, plugin);
     }
 

@@ -62,7 +62,6 @@ public final class ClaimAdminListener implements Listener {
             }
             else if (slot == 17) gui.openWorlds(player);
             else if (slot == 20) gui.openAdminLandDeleteConfirmation(player);
-            else if (slot == 26) player.closeInventory();
             return;
         }
         if (holder.screen() == ClaimAdminHolder.Screen.PLAYER_CLAIMS) {
