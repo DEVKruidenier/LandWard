@@ -2,6 +2,11 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.0.6.3-beta1] - 2026-12-02
+
+- Move the Rename land button to the middle row of the owner's main menu, immediately after Block Protection.
+- Show the Back arrow only in submenus of the owner's land menu.
+
 ## [1.0.6.2] - 2026-12-01
 
 ### Claims, protection and warps

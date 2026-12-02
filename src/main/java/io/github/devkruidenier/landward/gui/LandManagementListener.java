@@ -66,6 +66,7 @@ public final class LandManagementListener implements Listener {
         if (holder.screen() == LandManagementHolder.Screen.MAIN) {
             if (slot==14) { landManager.ownedBy(player.getUniqueId()).ifPresent(l->plugin.blockProtectionGui().main(player,l.id())); return; }
             if (slot == 11) new LandMapGui(plugin, landManager).open(player);
+            else if (slot == LandManagementGui.MAIN_RENAME_SLOT) renameListener.begin(player);
             else if (slot == LandManagementGui.MAIN_MEMBER_LANDS_SLOT) gui.openMemberships(player);
             else if (slot == 13) {
                 player.closeInventory();
@@ -73,7 +74,6 @@ public final class LandManagementListener implements Listener {
             } else if (slot == 15) landManager.ownedBy(player.getUniqueId()).ifPresent(land -> plugin.landFeaturesGui().open(player, land.id(), false));
             else if (slot == 17) gui.openLandDeleteConfirmation(player);
             else if (slot == 16) landManager.ownedBy(player.getUniqueId()).ifPresent(land -> plugin.landFeaturesGui().openWarps(player, land.id(), false));
-            else if (slot == 26) player.closeInventory();
             return;
         }
         if (holder.screen() == LandManagementHolder.Screen.LAND_DELETE_CONFIRM) {
@@ -97,7 +97,6 @@ public final class LandManagementListener implements Listener {
             if (slot == 10 && !plugin.pvpAllowed(player.getLocation())) { gui.openSettings(player); return; }
             if (slot == 37) { gui.openMembers(player); return; }
             if (slot == 40) { gui.openMemberList(player); return; }
-            if (slot == 43) { renameListener.begin(player); return; }
             if (slot == 53) { gui.openMain(player); return; }
             var land = landManager.ownedBy(player.getUniqueId()).orElse(null);
             if (land == null) { gui.openMain(player); return; }
