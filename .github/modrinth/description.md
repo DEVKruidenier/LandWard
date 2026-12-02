@@ -1,5 +1,3 @@
-![LandWard banner](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/landward-banner-v2.png)
-
 # LandWard
 
 **Simple land claims. Reliable survival protection.**
