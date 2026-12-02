@@ -26,6 +26,8 @@ final class SnapshotDifference {
         if(difference==null)difference=compare("safeZone",source.adminLandIds(),target.adminLandIds(),Function.identity(),(a,b)->null);
         if(difference==null)difference=compare("features",source.features(),target.features(),LandFeatures::landId,(a,b)->{
             String environment=fields(new Field("environment",a.environment().allowed(),b.environment().allowed()));
+            String zone = fields(new Field("safe zone", a.safeZone(), b.safeZone()));
+            if (zone != null) return zone;
             return environment!=null?environment:compare("warp",a.warps(),b.warps(),LandWarp::id,(x,y)->fields(
                     new Field("name",x.name(),y.name()),new Field("worldUuid",x.worldId(),y.worldId()),
                     new Field("x",x.x(),y.x()),new Field("y",x.y(),y.y()),new Field("z",x.z(),y.z()),

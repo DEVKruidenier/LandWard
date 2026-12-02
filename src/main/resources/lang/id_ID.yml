@@ -93,6 +93,8 @@ admin:
   migration-live-started: "Migrasi LandWard dimulai. Pemain boleh tetap online; jangan membuat perubahan perlindungan sampai perintah ini melaporkan selesainya."
   migration-live-complete: "Migrasi selesai dan aktif: {lands} mendarat, potongan yang dilindungi {claims} dan anggota {members}. Cadangan: {backup}. Tidak diperlukan restart server."
 gui:
+  safe-zone-create: "Buat zona aman"
+  safe-zone-reset-name: "Pulihkan nama bawaan"
   map-west: "Kiri (barat)"
   map-north: "Atas (utara)"
   map-south: "Bawah (selatan)"

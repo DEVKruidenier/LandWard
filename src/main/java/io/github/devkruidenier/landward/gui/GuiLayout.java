@@ -194,6 +194,10 @@ public final class GuiLayout {
             if (visible.isEmpty() && template.getItem(22) != null) display.setItem(4, template.getItem(22));
             display.setItem(size - 9, template.getItem(53));
             actions.put(size - 9, 53);
+            if (template.getItem(49) != null) {
+                display.setItem(size - 5, template.getItem(49));
+                actions.put(size - 5, 49);
+            }
             String locale = plugin.localeService().localeFor(player);
             if (currentPage > 0) {
                 display.setItem(size - 6, GuiText.item(Material.RED_STAINED_GLASS_PANE, plugin.localeService().message(locale, "gui.previous-page"), NamedTextColor.RED, List.of(plugin.localeService().message(locale, "gui.hint-previous"))));

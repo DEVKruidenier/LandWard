@@ -1,6 +1,7 @@
 package io.github.devkruidenier.landward.protection;
 
 import io.github.devkruidenier.landward.LandWardPlugin;
+import io.github.devkruidenier.landward.model.SafeZoneProfile.Rule;
 import io.github.devkruidenier.landward.claim.LandManager;
 import io.github.devkruidenier.landward.model.ChunkPosition;
 import io.github.devkruidenier.landward.model.Land;
@@ -56,13 +57,13 @@ public final class ClaimBlockAccess {
         }
         return switch (target) {
             case BUILD -> permissions.build()
-                    || plugin.getConfig().getBoolean("admin-claims.protection.allow-build", false);
+                    || plugin.safeZoneAllows(land.id(), Rule.BUILD);
             case CONTAINER -> permissions.containers()
-                    || plugin.getConfig().getBoolean("admin-claims.protection.allow-containers", false);
+                    || plugin.safeZoneAllows(land.id(), Rule.CONTAINERS);
             case DOOR -> !permissions.equals(MemberPermissions.NONE)
-                    || plugin.getConfig().getBoolean("admin-claims.protection.allow-doors", false);
+                    || plugin.safeZoneAllows(land.id(), Rule.DOORS);
             case CONTROL -> !permissions.equals(MemberPermissions.NONE)
-                    || plugin.getConfig().getBoolean("admin-claims.protection.allow-interactions", false);
+                    || plugin.safeZoneAllows(land.id(), Rule.INTERACTIONS);
         };
     }
 
@@ -71,7 +72,7 @@ public final class ClaimBlockAccess {
             String locale = plugin.localeService().localeFor(player);
             String key = player.hasPermission("landward.bypass") && !plugin.adminBypasses().isEnabled(player.getUniqueId())
                     ? "protection.denied-bypass" : "protection.denied";
-            String message = plugin.localeService().message(locale, key, Map.of("name", land.name()));
+            String message = plugin.localeService().message(locale, key, Map.of("name", plugin.landName(land, locale)));
             plugin.messages().actionbar(player, ChatColor.RED + message);
         });
     }

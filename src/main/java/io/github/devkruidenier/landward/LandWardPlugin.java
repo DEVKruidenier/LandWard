@@ -126,6 +126,7 @@ public final class LandWardPlugin extends JavaPlugin {
             storage.initialize();
             this.landManager = new LandManager(storage, playerMemberDefaults(), administrativeMemberDefaults());
             landManager.load();
+            landManager.initializeSafeZones(safeZoneDefaults());
             applyEnvironmentDefaults();
         } catch (StorageException | RuntimeException exception) {
             if (getConfig().getBoolean("block-protection.enabled", false)) {
@@ -199,7 +200,7 @@ public final class LandWardPlugin extends JavaPlugin {
         LandRenameListener renameListener = new LandRenameListener(this, landManager, landCommand);
         getServer().getPluginManager().registerEvents(renameListener, this);
         getServer().getPluginManager().registerEvents(new LandManagementListener(this, landManager, renameListener), this);
-        getServer().getPluginManager().registerEvents(new ClaimAdminListener(this, landManager), this);
+        getServer().getPluginManager().registerEvents(new ClaimAdminListener(this, landManager, renameListener), this);
         getServer().getPluginManager().registerEvents(new io.github.devkruidenier.landward.gui.GuiCleanupListener(), this);
         this.adminOwnerChangeListener = new AdminOwnerChangeListener(this, landManager);
         getServer().getPluginManager().registerEvents(adminOwnerChangeListener, this);
@@ -316,6 +317,30 @@ public final class LandWardPlugin extends JavaPlugin {
     public boolean isLandWorld(World world) {
         java.util.List<String> disabled = getConfig().getStringList("claims.disabled-worlds");
         return !disabled.contains(world.getName());
+    }
+
+    public java.util.Set<io.github.devkruidenier.landward.model.SafeZoneProfile.Rule> safeZoneDefaults() {
+        var defaults = java.util.EnumSet.noneOf(io.github.devkruidenier.landward.model.SafeZoneProfile.Rule.class);
+        for (var rule : io.github.devkruidenier.landward.model.SafeZoneProfile.Rule.values())
+            if (getConfig().getBoolean(rule.configKey(), rule.name().equals("PASSIVE_MOB_KILLS"))) defaults.add(rule);
+        return defaults;
+    }
+
+    public boolean safeZoneAllows(java.util.UUID landId, io.github.devkruidenier.landward.model.SafeZoneProfile.Rule rule) {
+        var zone = landManager.safeZone(landId);
+        return zone == null ? getConfig().getBoolean(rule.configKey(), rule.name().equals("PASSIVE_MOB_KILLS"))
+                : zone.publicRules().contains(rule);
+    }
+
+    public String landName(io.github.devkruidenier.landward.model.Land land, String locale) {
+        var zone = landManager.safeZone(land.id());
+        if (zone == null) return land.name();
+        return zone.customName().isEmpty() ? localeService.message(locale, "gui.admin-default-name") : zone.customName();
+    }
+
+    public String safeZoneLabel(io.github.devkruidenier.landward.model.Land land, String locale) {
+        var zone = landManager.safeZone(land.id());
+        return landName(land, locale) + (zone == null ? "" : " #" + zone.number());
     }
 
     /** Persists an administrator's per-world LandWard activation choice. */

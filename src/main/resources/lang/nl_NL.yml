@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard-migratie gestart. Spelers mogen online blijven; wijzig geen claims totdat dit commando een voltooiingsmelding geeft."
   migration-live-complete: "Migratie voltooid en actief: {lands} landen, {claims} chunks en {members} leden. Back-up: {backup}. Geen serverherstart nodig."
 gui:
+  safe-zone-create: "Veilige zone aanmaken"
+  safe-zone-reset-name: "Standaardnaam herstellen"
   map-west: "Links (west)"
   map-north: "Boven (noord)"
   map-south: "Onder (zuid)"

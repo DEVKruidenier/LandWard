@@ -1,6 +1,7 @@
 package io.github.devkruidenier.landward.protection;
 
 import io.github.devkruidenier.landward.LandWardPlugin;
+import io.github.devkruidenier.landward.model.SafeZoneProfile.Rule;
 import io.github.devkruidenier.landward.admin.AdminBypassService;
 import io.github.devkruidenier.landward.combat.CombatTagService;
 import io.github.devkruidenier.landward.claim.LandManager;
@@ -151,7 +152,7 @@ public final class ClaimProtectionListener implements Listener {
         Optional<Land> land = landAt(event.getLocation());
         if (land.isPresent() && landManager.typeOf(land.get()) == LandType.ADMIN
                 && event.getEntity() instanceof Enemy
-                && !plugin.getConfig().getBoolean("admin-claims.protection.allow-hostile-mob-spawns", false)) {
+                && !plugin.safeZoneAllows(land.get().id(), Rule.HOSTILE_MOB_SPAWNS)) {
             event.setCancelled(true);
         }
         if (land.isPresent() && landManager.typeOf(land.get()) == LandType.PLAYER
@@ -276,9 +277,9 @@ public final class ClaimProtectionListener implements Listener {
         MemberPermissions permissions = landManager.permissions(player.getUniqueId(), land.id());
         if (landManager.typeOf(land) == LandType.ADMIN) {
             return SafeZoneAccess.allowed(permission, permissions,
-                    plugin.getConfig().getBoolean("admin-claims.protection.allow-build", false),
-                    plugin.getConfig().getBoolean("admin-claims.protection.allow-containers", false),
-                    plugin.getConfig().getBoolean("admin-claims.protection.allow-entities", false));
+                    plugin.safeZoneAllows(land.id(), Rule.BUILD),
+                    plugin.safeZoneAllows(land.id(), Rule.CONTAINERS),
+                    plugin.safeZoneAllows(land.id(), Rule.ENTITIES));
         }
         return switch (permission) {
             case BUILD -> permissions.build();
@@ -295,10 +296,10 @@ public final class ClaimProtectionListener implements Listener {
             default -> SafeZoneAccess.DamageTarget.OTHER_ENTITY;
         };
         boolean publicAllowed = switch (type) {
-            case PLAYER -> plugin.getConfig().getBoolean("admin-claims.protection.allow-pvp", false);
-            case HOSTILE_MOB -> plugin.getConfig().getBoolean("admin-claims.protection.allow-hostile-mob-kills", false);
-            case PASSIVE_MOB -> plugin.getConfig().getBoolean("admin-claims.protection.allow-passive-mob-kills", true);
-            case OTHER_ENTITY -> plugin.getConfig().getBoolean("admin-claims.protection.allow-entities", false);
+            case PLAYER -> plugin.safeZoneAllows(land.id(), Rule.PVP);
+            case HOSTILE_MOB -> plugin.safeZoneAllows(land.id(), Rule.HOSTILE_MOB_KILLS);
+            case PASSIVE_MOB -> plugin.safeZoneAllows(land.id(), Rule.PASSIVE_MOB_KILLS);
+            case OTHER_ENTITY -> plugin.safeZoneAllows(land.id(), Rule.ENTITIES);
         };
         return SafeZoneAccess.damageAllowed(type, landManager.permissions(player.getUniqueId(), land.id()), publicAllowed);
     }

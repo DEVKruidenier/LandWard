@@ -6,6 +6,7 @@ import org.bukkit.inventory.InventoryHolder;
 /** Identifies one native LandWard create or rename anvil session. */
 final class RenameAnvilHolder implements InventoryHolder {
     private final boolean creating;
+    private java.util.UUID safeZone;
     private Inventory inventory;
 
     RenameAnvilHolder(boolean creating) {
@@ -15,6 +16,9 @@ final class RenameAnvilHolder implements InventoryHolder {
     boolean creating() {
         return creating;
     }
+
+    java.util.UUID safeZone() { return safeZone; }
+    void safeZone(java.util.UUID id) { safeZone = id; }
 
     void setInventory(Inventory inventory) {
         this.inventory = inventory;

@@ -8,6 +8,8 @@ import io.github.devkruidenier.landward.model.LandMember;
 import io.github.devkruidenier.landward.model.LandType;
 import io.github.devkruidenier.landward.model.LandProtectionSettings;
 import io.github.devkruidenier.landward.model.LandWarp;
+import io.github.devkruidenier.landward.model.LandFeatures;
+import io.github.devkruidenier.landward.model.SafeZoneProfile;
 import io.github.devkruidenier.landward.model.MemberPermissions;
 import io.github.devkruidenier.landward.storage.LandStorage;
 import io.github.devkruidenier.landward.storage.StorageException;
@@ -232,6 +234,83 @@ public final class LandManager {
         return new AdminClaimResult(AdminClaimStatus.CLAIMED, administrativeLand);
     }
 
+    public List<Land> safeZones() {
+        return administrativeLandIds.stream().map(landsById::get).filter(java.util.Objects::nonNull)
+                .sorted(java.util.Comparator.comparing(Land::createdAt).thenComparing(Land::id)).toList();
+    }
+
+    public SafeZoneProfile safeZone(UUID id) {
+        if (id == null) return null;
+        var features = featuresByLand.get(id);
+        return features == null ? null : features.safeZone();
+    }
+
+    public synchronized void initializeSafeZones(java.util.Set<SafeZoneProfile.Rule> defaults) throws StorageException {
+        for (Land land : safeZones()) {
+            if (safeZone(land.id()) == null)
+                updateSafeZone(land.id(), new SafeZoneProfile(nextSafeZoneNumber(), land.name(), defaults));
+        }
+    }
+
+    private int nextSafeZoneNumber() {
+        return safeZones().stream().map(land -> safeZone(land.id())).filter(java.util.Objects::nonNull)
+                .mapToInt(SafeZoneProfile::number).max().orElse(0) + 1;
+    }
+
+    public synchronized AdminClaimResult createSafeZone(String name, ChunkPosition position,
+                                                         java.util.Set<SafeZoneProfile.Rule> defaults) throws StorageException {
+        UUID existing = claims.get(position);
+        if (existing != null) return new AdminClaimResult(AdminClaimStatus.ALREADY_CLAIMED, landsById.get(existing));
+        String display = validSafeZoneName(name);
+        UUID id = UUID.randomUUID();
+        Land land = new Land(id, UUID.randomUUID(), "safe-zone:" + id, Instant.now(),
+                administrativeMemberDefaults, LandProtectionSettings.DEFAULT);
+        var profile = new SafeZoneProfile(nextSafeZoneNumber(), display, defaults);
+        var features = new LandFeatures(id, adminEnvironmentDefaults, List.of(), profile);
+        var claim = new ClaimedChunk(position, id);
+        storage.insertLandWithFeatures(land, claim, features, true);
+        landsById.put(id, land);
+        landsByName.put(normalizedName(land.name()), land);
+        featuresByLand.put(id, features);
+        administrativeLandIds.add(id);
+        claimCounts.put(id, 1);
+        claims.put(position, id);
+        return new AdminClaimResult(AdminClaimStatus.CREATED, land);
+    }
+
+    public synchronized void claimSafeZone(UUID zoneId, ChunkPosition position) throws StorageException {
+        if (!administrativeLandIds.contains(zoneId) || claims.containsKey(position)) return;
+        storage.insertClaim(new ClaimedChunk(position, zoneId));
+        claims.put(position, zoneId);
+        claimCounts.merge(zoneId, 1, Integer::sum);
+    }
+
+    public synchronized void renameSafeZone(UUID zoneId, String name) throws StorageException {
+        var zone = safeZone(zoneId);
+        if (!administrativeLandIds.contains(zoneId) || zone == null) return;
+        updateSafeZone(zoneId, new SafeZoneProfile(zone.number(), validSafeZoneName(name), zone.publicRules()));
+    }
+
+    public synchronized void toggleSafeZoneRule(UUID zoneId, SafeZoneProfile.Rule rule) throws StorageException {
+        var zone = safeZone(zoneId);
+        if (!administrativeLandIds.contains(zoneId) || zone == null) return;
+        var rules = java.util.EnumSet.noneOf(SafeZoneProfile.Rule.class);
+        rules.addAll(zone.publicRules());
+        if (!rules.remove(rule)) rules.add(rule);
+        updateSafeZone(zoneId, new SafeZoneProfile(zone.number(), zone.customName(), rules));
+    }
+
+    private void updateSafeZone(UUID zoneId, SafeZoneProfile profile) throws StorageException {
+        var current = features(zoneId);
+        saveFeatures(new LandFeatures(zoneId, current.environment(), current.warps(), profile));
+    }
+
+    private static String validSafeZoneName(String name) {
+        String display = name.strip();
+        if (!display.isEmpty() && !VALID_NAME.matcher(display).matches()) throw new IllegalArgumentException("Invalid Safe Zone name");
+        return display;
+    }
+
     public synchronized UnclaimResult unclaim(UUID ownerId, ChunkPosition position) throws StorageException {
         Land land = landsByOwner.get(ownerId);
         if (land == null) {
@@ -380,7 +459,7 @@ public final class LandManager {
 
     public synchronized void environment(UUID landId, io.github.devkruidenier.landward.model.EnvironmentSettings settings) throws StorageException {
         var current = features(landId);
-        saveFeatures(new io.github.devkruidenier.landward.model.LandFeatures(landId, settings, current.warps()));
+        saveFeatures(new LandFeatures(landId, settings, current.warps(), current.safeZone()));
     }
 
     /** Read/modify/persist under the same lock: different regions cannot lose each other's toggles. */
@@ -432,7 +511,7 @@ public final class LandManager {
     private void forgetChunkWarps(UUID landId, ChunkPosition position) {
         var current = featuresByLand.get(landId);
         if (current != null) featuresByLand.put(landId, new io.github.devkruidenier.landward.model.LandFeatures(landId,
-                current.environment(), current.warps().stream().filter(warp -> !warp.chunk().equals(position)).toList()));
+                current.environment(), current.warps().stream().filter(warp -> !warp.chunk().equals(position)).toList(), current.safeZone()));
     }
 
     public Optional<Land> ownedBy(UUID ownerId) {
@@ -585,7 +664,11 @@ public final class LandManager {
 
     /** Adds a trusted player with full access to the server-owned administrative land. */
     public synchronized MemberResult addAdministrativeMember(UUID memberId) throws StorageException {
-        Land land = administrativeLand().orElse(null);
+        return addAdministrativeMember(administrativeLand().map(Land::id).orElse(null), memberId);
+    }
+
+    public synchronized MemberResult addAdministrativeMember(UUID zoneId, UUID memberId) throws StorageException {
+        Land land = zoneId != null && administrativeLandIds.contains(zoneId) ? landsById.get(zoneId) : null;
         if (land == null) return new MemberResult(MemberStatus.NO_LAND, null, MemberPermissions.NONE);
         Map<UUID, MemberPermissions> members = membersByLand.computeIfAbsent(land.id(), ignored -> new java.util.concurrent.ConcurrentHashMap<>());
         if (members.containsKey(memberId)) return new MemberResult(MemberStatus.ALREADY_MEMBER, land, members.get(memberId));
@@ -597,7 +680,11 @@ public final class LandManager {
 
     /** Removes a trusted player's administrative-land access. */
     public synchronized MemberResult removeAdministrativeMember(UUID memberId) throws StorageException {
-        Land land = administrativeLand().orElse(null);
+        return removeAdministrativeMember(administrativeLand().map(Land::id).orElse(null), memberId);
+    }
+
+    public synchronized MemberResult removeAdministrativeMember(UUID zoneId, UUID memberId) throws StorageException {
+        Land land = zoneId != null && administrativeLandIds.contains(zoneId) ? landsById.get(zoneId) : null;
         if (land == null) return new MemberResult(MemberStatus.NO_LAND, null, MemberPermissions.NONE);
         Map<UUID, MemberPermissions> members = membersByLand.getOrDefault(land.id(), Map.of());
         if (!members.containsKey(memberId)) return new MemberResult(MemberStatus.NOT_MEMBER, land, MemberPermissions.NONE);
@@ -689,7 +776,12 @@ public final class LandManager {
             MemberPermissions.Permission permission,
             boolean enabled
     ) throws StorageException {
-        Land land = administrativeLand().orElse(null);
+        return updateAdministrativeMemberPermission(administrativeLand().map(Land::id).orElse(null), memberId, permission, enabled);
+    }
+
+    public synchronized MemberResult updateAdministrativeMemberPermission(UUID zoneId, UUID memberId,
+            MemberPermissions.Permission permission, boolean enabled) throws StorageException {
+        Land land = zoneId != null && administrativeLandIds.contains(zoneId) ? landsById.get(zoneId) : null;
         if (land == null) return new MemberResult(MemberStatus.NO_LAND, null, MemberPermissions.NONE);
         Map<UUID, MemberPermissions> members = membersByLand.getOrDefault(land.id(), Map.of());
         MemberPermissions current = members.get(memberId);

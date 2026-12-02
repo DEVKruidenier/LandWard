@@ -55,6 +55,10 @@ public final class LandMapGui {
         open(player, LandMapHolder.Mode.ADMIN_CLAIMS);
     }
 
+    public void openAdminClaims(Player player, UUID zoneId) {
+        open(player, LandMapHolder.Mode.ADMIN_CLAIMS, zoneId);
+    }
+
     private void open(Player player, LandMapHolder.Mode mode) {
         open(player, mode, null);
     }
@@ -81,15 +85,20 @@ public final class LandMapGui {
 
     private void open(Player player, LandMapHolder.Mode mode, UUID restrictedLandId, ChunkMapViewport viewport) {
         if (mode != LandMapHolder.Mode.PLAYER && !player.hasPermission("landward.admin")) { player.closeInventory(); return; }
-        if (restrictedLandId != null && landManager.land(restrictedLandId).filter(land -> !landManager.isAdministrative(land)).isEmpty()) {
-            new ClaimAdminGui(plugin, landManager).openPlayerClaims(player); return;
+        boolean safeZone = mode == LandMapHolder.Mode.ADMIN_CLAIMS;
+        Land selected = restrictedLandId == null ? null : landManager.land(restrictedLandId)
+                .filter(land -> landManager.isAdministrative(land) == safeZone).orElse(null);
+        if (restrictedLandId != null && selected == null) {
+            var gui = new ClaimAdminGui(plugin, landManager);
+            if (safeZone) gui.openSafeZones(player); else gui.openPlayerClaims(player);
+            return;
         }
         String locale = plugin.localeService().localeFor(player);
         LandMapHolder holder = new LandMapHolder(mode, restrictedLandId, viewport.move(0, 0, navigationLimit()));
         Inventory inventory = GuiText.inventory(
                 holder,
                 SIZE,
-                plugin.localeService().message(locale, switch (mode) {
+                safeZone && selected != null ? plugin.safeZoneLabel(selected, locale) : plugin.localeService().message(locale, switch (mode) {
                     case PLAYER -> "gui.map-title";
                     case ADMIN_PLAYER_CLAIMS -> "gui.admin-player-claims-title";
                     case ADMIN_CLAIMS -> "gui.admin-claims-title";
@@ -196,9 +205,10 @@ public final class LandMapGui {
             title = plugin.localeService().message(locale, "gui.unclaimed");
             status = plugin.localeService().message(locale, "gui.status-unclaimed");
         } else if (landManager.typeOf(land.get()) == LandType.ADMIN) {
-            material = Material.PURPLE_STAINED_GLASS_PANE;
+            var profile = landManager.safeZone(land.get().id());
+            material = profile == null ? Material.PURPLE_STAINED_GLASS_PANE : SafeZoneColors.forNumber(profile.number());
             color = NamedTextColor.LIGHT_PURPLE;
-            title = land.get().name();
+            title = plugin.safeZoneLabel(land.get(), locale);
             status = plugin.localeService().message(locale, "gui.status-admin");
         } else if (landManager.canUseWarps(player.getUniqueId(), land.get().id())) {
             material = Material.LIME_STAINED_GLASS_PANE;
@@ -219,11 +229,15 @@ public final class LandMapGui {
         if (land.isEmpty()) {
             lore.add(plugin.localeService().message(locale, "gui.click-to-claim"));
         } else {
-            String owner = ownerNames.computeIfAbsent(land.get().ownerId(), id -> {
-                String name = Bukkit.getOfflinePlayer(id).getName();
-                return name == null ? "-" : name;
-            });
-            lore.add(plugin.localeService().message(locale, "gui.management-owner", Map.of("name", owner)));
+            if (landManager.isAdministrative(land.get())) {
+                if (current) lore.add(title);
+            } else {
+                String owner = ownerNames.computeIfAbsent(land.get().ownerId(), id -> {
+                    String name = Bukkit.getOfflinePlayer(id).getName();
+                    return name == null ? "-" : name;
+                });
+                lore.add(plugin.localeService().message(locale, "gui.management-owner", Map.of("name", owner)));
+            }
             boolean removable = holder.administrator()
                     ? (landManager.typeOf(land.get()) == LandType.ADMIN) == holder.administrativeClaims()
                         && (holder.restrictedLandId() == null || holder.restrictedLandId().equals(land.get().id()))

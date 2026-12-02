@@ -4,6 +4,7 @@ import io.github.devkruidenier.landward.claim.LandManager;
 import io.github.devkruidenier.landward.model.ChunkPosition;
 import io.github.devkruidenier.landward.model.LandType;
 import io.github.devkruidenier.landward.model.MemberPermissions;
+import io.github.devkruidenier.landward.model.SafeZoneProfile.Rule;
 import io.github.devkruidenier.landward.storage.migration.StorageMigrationService;
 import io.github.devkruidenier.landward.storage.sqlite.SqliteLandStorage;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,15 +56,24 @@ final class MySqlLandStorageIntegrationTest {
             ChunkPosition adminChunk = new ChunkPosition(world, 12, 3);
             var adminLand = manager.claimAdministration(adminChunk).land();
             UUID administratorMember = UUID.randomUUID();
-            assertEquals(LandManager.MemberStatus.ADDED, manager.addAdministrativeMember(administratorMember).status());
+            assertEquals(LandManager.MemberStatus.ADDED, manager.addAdministrativeMember(adminLand.id(), administratorMember).status());
+            manager.initializeSafeZones(Set.of(Rule.DOORS));
+            var extraChunk = new ChunkPosition(world, 13, 3);
+            var extraZone = manager.createSafeZone("Harbor", extraChunk, Set.of(Rule.CONTAINERS)).land();
+            manager.renameSafeZone(adminLand.id(), "");
+            manager.renameSafeZone(extraZone.id(), "");
 
             LandManager reloaded = new LandManager(storage);
             reloaded.load();
-            assertEquals(claimCountBefore + 3, reloaded.totalClaimCount());
+            assertEquals(claimCountBefore + 4, reloaded.totalClaimCount());
             assertEquals(playerLand.id(), reloaded.landAt(home).orElseThrow().id());
             assertTrue(!reloaded.permissions(member, playerLand.id()).containers());
             assertEquals(LandType.ADMIN, reloaded.typeOf(reloaded.landAt(adminChunk).orElseThrow()));
             assertEquals(MemberPermissions.FULL, reloaded.permissions(administratorMember, adminLand.id()));
+            assertEquals(MemberPermissions.NONE, reloaded.permissions(administratorMember, extraZone.id()));
+            assertEquals(extraZone.id(), reloaded.landAt(extraChunk).orElseThrow().id());
+            assertEquals(manager.safeZone(adminLand.id()), reloaded.safeZone(adminLand.id()));
+            assertEquals(manager.safeZone(extraZone.id()), reloaded.safeZone(extraZone.id()));
         }
     }
 

@@ -63,6 +63,12 @@ public final class ChunkMapServerProbe {
             for (int slot : new int[]{47,48,50,51}) check(GuiLayout.action(top,slot)==slot,"Direction stays in footer");
             var other = lands.create(UUID.randomUUID(),"Remote Land",new ChunkPosition(first.worldId(),100,100)).land();
             var disputed=new ChunkPosition(first.worldId(),101,100);
+            var zoneChunk = new ChunkPosition(first.worldId(), 0, 1);
+            var neighborChunk = new ChunkPosition(first.worldId(), 1, 1);
+            var zone = lands.createSafeZone("First Zone", zoneChunk, Set.of()).land();
+            var neighbor = lands.createSafeZone("Second Zone", neighborChunk, Set.of()).land();
+            lands.renameSafeZone(zone.id(), "");
+            lands.renameSafeZone(neighbor.id(), "");
             var steps = new Steps(plugin, listener, bottom);
             steps.click(51, 51, 47, 48, 50, 51);
             steps.check(() -> {
@@ -118,11 +124,16 @@ public final class ChunkMapServerProbe {
             steps.check(() -> {
                 check(holder().viewport().offsetX()==1,"Revoked admin permission cannot move");
                 permission[0]=true;
-                gui.openAdminClaims(player);
+                gui.openAdminClaims(player, zone.id());
+                check(top.getItem(22).getType() == Material.PURPLE_STAINED_GLASS_PANE, "First Safe Zone uses purple");
+                check(top.getItem(23).getType() == Material.BLUE_STAINED_GLASS_PANE, "Same-named neighboring Safe Zone uses blue");
             });
+            steps.click(23);
+            steps.check(() -> check(holder().restrictedLandId().equals(zone.id()), "Neighbor cannot be unclaimed through this zone"));
             steps.click(50,22);
             steps.check(() -> {
-                check(lands.landAt(new ChunkPosition(first.worldId(),0,1)).isPresent(),"Safe Zone claims displayed chunk");
+                check(lands.landAt(new ChunkPosition(first.worldId(),0,2)).orElseThrow().id().equals(zone.id()), "Safe Zone claims selected chunk");
+                check(lands.landAt(neighborChunk).orElseThrow().id().equals(neighbor.id()), "Neighbor stays independent");
                 check(holder().viewport().offsetZ()==1,"Safe Zone viewport retained");
             });
             if(Bukkit.getWorlds().size()>1) {
@@ -134,7 +145,7 @@ public final class ChunkMapServerProbe {
                 steps.check(() -> {
                     check(holder().viewport().offsetX()==0,"Player world change invalidates old map");
                     location.setWorld(Bukkit.getWorlds().getFirst());
-                    gui.openAdminClaims(player);
+                    gui.openAdminClaims(player, zone.id());
                 });
             }
             steps.check(() -> plugin.getConfig().set("claims.disabled-worlds",List.of(location.getWorld().getName())));

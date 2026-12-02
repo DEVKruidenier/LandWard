@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard-Migration gestartet. Spieler können online bleiben; ändere keine Claims, bis die Abschlussmeldung erscheint."
   migration-live-complete: "Migration abgeschlossen und aktiv: {lands} Länder, {claims} Claims und {members} Mitglieder. Sicherung: {backup}. Kein Serverneustart erforderlich."
 gui:
+  safe-zone-create: "Schutzzone erstellen"
+  safe-zone-reset-name: "Standardnamen wiederherstellen"
   map-west: "Links (Westen)"
   map-north: "Oben (Norden)"
   map-south: "Unten (Süden)"

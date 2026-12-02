@@ -39,7 +39,9 @@ public final class LandMapListener implements Listener {
         if (GuiLayout.navigation(player, inventory, rawSlot)) return;
         int slot = GuiLayout.action(inventory, rawSlot);
         if (slot == 53) {
-            if (holder.administrator() && holder.restrictedLandId() != null) {
+            if (holder.administrativeClaims()) {
+                new ClaimAdminGui(plugin, landManager).openSafeZone(player, holder.restrictedLandId());
+            } else if (holder.administrator() && holder.restrictedLandId() != null) {
                 new ClaimAdminGui(plugin, landManager).openPlayerClaimDetails(player, holder.restrictedLandId());
             } else if (holder.administrator()) new ClaimAdminGui(plugin, landManager).openMain(player);
             else new LandManagementGui(plugin, landManager).openMain(player);
@@ -72,11 +74,9 @@ public final class LandMapListener implements Listener {
         }
         if (holder.administrativeClaims()) {
             try {
-                String configuredName = plugin.getConfig().getString("admin-claims.default-name", "").strip();
-                String name = configuredName.isEmpty()
-                        ? plugin.localeService().message(plugin.localeService().localeFor(player), "gui.admin-default-name")
-                        : configuredName;
-                landManager.claimAdministration(name, position);
+                if (holder.restrictedLandId() == null) return;
+                landManager.claimSafeZone(holder.restrictedLandId(), position);
+                plugin.refreshAnalyticsIntegration();
                 plugin.syncMapIntegrations();
                 new LandMapGui(plugin, landManager).reopen(player, holder);
             } catch (StorageException exception) {
@@ -121,7 +121,7 @@ public final class LandMapListener implements Listener {
             if (confirmation.returnMap() != null) {
                 new LandMapGui(plugin, landManager).reopen(player, confirmation.returnMap()); return;
             }
-            if (confirmation.administrator() && confirmation.administrativeClaims()) new LandMapGui(plugin, landManager).openAdminClaims(player);
+            if (confirmation.administrator() && confirmation.administrativeClaims()) new LandMapGui(plugin, landManager).openAdminClaims(player, confirmation.restrictedLandId());
             else if (confirmation.administrator() && confirmation.restrictedLandId() != null) {
                 if (landManager.land(confirmation.restrictedLandId()).isPresent()) {
                     new LandMapGui(plugin, landManager).openAdmin(player, confirmation.restrictedLandId());

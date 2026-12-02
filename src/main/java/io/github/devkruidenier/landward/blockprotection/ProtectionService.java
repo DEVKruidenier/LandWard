@@ -1,6 +1,7 @@
 package io.github.devkruidenier.landward.blockprotection;
 
 import io.github.devkruidenier.landward.LandWardPlugin;
+import io.github.devkruidenier.landward.model.SafeZoneProfile.Rule;
 import io.github.devkruidenier.landward.claim.LandManager;
 import java.util.*;
 import java.util.concurrent.*;
@@ -147,7 +148,7 @@ public final class ProtectionService implements AutoCloseable {
     if (land == null) return true;
     if (lands.isAdministrative(land))
       return lands.permissions(owner, land.id()).containers()
-          || plugin.getConfig().getBoolean("admin-claims.protection.allow-containers", false);
+          || plugin.safeZoneAllows(land.id(), Rule.CONTAINERS);
     return lands.personalMember(land.id(), owner)
         && lands.permissions(owner, land.id()).containers();
   }

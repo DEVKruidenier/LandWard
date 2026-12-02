@@ -205,6 +205,7 @@ public final class SqliteLandStorage implements LandStorage {
         io.github.devkruidenier.landward.storage.BlockProtectionStorage.clear(connection);
         try (Statement statement = connection.createStatement()) {
             statement.executeUpdate("DELETE FROM land_warps");
+            statement.executeUpdate("DELETE FROM safe_zone_profiles");
             statement.executeUpdate("DELETE FROM land_environment");
             statement.executeUpdate("DELETE FROM land_members");
             statement.executeUpdate("DELETE FROM claims");
@@ -463,7 +464,7 @@ public final class SqliteLandStorage implements LandStorage {
     private static void deleteLandRecords(Connection connection, UUID landId) throws SQLException {
         io.github.devkruidenier.landward.storage.BlockProtectionStorage.removeLand(connection, landId);
         String id = landId.toString();
-        for (String table : List.of("land_warps", "land_environment", "land_members", "claims", "admin_lands", "lands")) {
+        for (String table : List.of("land_warps", "safe_zone_profiles", "land_environment", "land_members", "claims", "admin_lands", "lands")) {
             String column = table.equals("lands") ? "id" : "land_id";
             try (PreparedStatement statement = connection.prepareStatement("DELETE FROM " + table + " WHERE " + column + " = ?")) {
                 statement.setString(1, id);

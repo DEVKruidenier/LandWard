@@ -93,6 +93,8 @@ admin:
   migration-live-started: "Migração do LandWard iniciada. Jogadores podem ficar online; não altere claims até a mensagem final."
   migration-live-complete: "Migração concluída e ativa: {lands} terrenos, {claims} claims e {members} membros. Backup: {backup}. Não é necessário reiniciar o servidor."
 gui:
+  safe-zone-create: "Criar zona segura"
+  safe-zone-reset-name: "Restaurar o nome padrão"
   map-west: "Esquerda (oeste)"
   map-north: "Acima (norte)"
   map-south: "Abaixo (sul)"

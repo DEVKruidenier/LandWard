@@ -2,6 +2,12 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.0.7.0-beta1] - 2026-12-02
+
+- Create and manage multiple independent admin claims with per-zone settings, members and persistent map colors.
+- Rename individual zones or restore the translated Safe Zone name while keeping their chunks and settings.
+- Preserve existing admin claims and include new zone profiles in SQLite, MySQL and storage backups.
+
 ## [1.0.6.3-beta2] - 2026-12-02
 
 - Remove the Back arrow from the ClaimAdmin main menu.

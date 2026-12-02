@@ -12,6 +12,7 @@ public final class FeatureStorage {
         String suffix = sqlite ? "" : " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         try (var statement = connection.createStatement()) {
             statement.execute("CREATE TABLE IF NOT EXISTS land_environment (land_id CHAR(36) PRIMARY KEY, allowed_rules VARCHAR(1000) NOT NULL, FOREIGN KEY (land_id) REFERENCES lands(id) ON DELETE CASCADE)" + suffix);
+            statement.execute("CREATE TABLE IF NOT EXISTS safe_zone_profiles (land_id CHAR(36) PRIMARY KEY, zone_number INTEGER NOT NULL UNIQUE, custom_name VARCHAR(96) NOT NULL, public_rules VARCHAR(1000) NOT NULL, FOREIGN KEY (land_id) REFERENCES lands(id) ON DELETE CASCADE)" + suffix);
             statement.execute("CREATE TABLE IF NOT EXISTS land_warps (id CHAR(36) PRIMARY KEY, land_id CHAR(36) NOT NULL, name VARCHAR(96) NOT NULL, world_uuid CHAR(36) NOT NULL, x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, yaw FLOAT NOT NULL, pitch FLOAT NOT NULL, FOREIGN KEY (land_id) REFERENCES lands(id) ON DELETE CASCADE)" + suffix);
             // InnoDB creates the foreign-key index automatically; SQLite does not.
             if (sqlite) statement.execute("CREATE INDEX IF NOT EXISTS idx_land_warps_land_id ON land_warps(land_id)");
@@ -20,6 +21,7 @@ public final class FeatureStorage {
     public static List<LandFeatures> load(Connection connection) throws SQLException {
         Map<UUID, EnvironmentSettings> environments = new LinkedHashMap<>();
         Map<UUID, List<LandWarp>> warps = new HashMap<>();
+        Map<UUID, SafeZoneProfile> zones = new HashMap<>();
         try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT land_id, allowed_rules FROM land_environment")) {
             while (rows.next()) {
                 var rules = EnumSet.noneOf(EnvironmentSettings.Rule.class);
@@ -40,8 +42,18 @@ public final class FeatureStorage {
                         UUID.fromString(rows.getString(4)), rows.getDouble(5), rows.getDouble(6), rows.getDouble(7), rows.getFloat(8), rows.getFloat(9)));
             }
         }
+        try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT land_id, zone_number, custom_name, public_rules FROM safe_zone_profiles")) {
+            while (rows.next()) {
+                UUID land = UUID.fromString(rows.getString(1));
+                if (!environments.containsKey(land)) throw new SQLException("Safe Zone has no environmental land record");
+                var rules = EnumSet.noneOf(SafeZoneProfile.Rule.class);
+                String value = rows.getString(4);
+                if (!value.isEmpty()) for (String name : value.split(",")) rules.add(SafeZoneProfile.Rule.valueOf(name));
+                zones.put(land, new SafeZoneProfile(rows.getInt(2), rows.getString(3), rules));
+            }
+        }
         return environments.entrySet().stream().map(entry -> new LandFeatures(entry.getKey(), entry.getValue(),
-                warps.getOrDefault(entry.getKey(), List.of()))).toList();
+                warps.getOrDefault(entry.getKey(), List.of()), zones.get(entry.getKey()))).toList();
     }
     public static void insert(Connection connection, LandFeatures features) throws SQLException {
         try (var statement = connection.prepareStatement("INSERT INTO land_environment(land_id, allowed_rules) VALUES (?, ?)")) {
@@ -57,9 +69,19 @@ public final class FeatureStorage {
                 statement.setFloat(8, warp.yaw()); statement.setFloat(9, warp.pitch()); statement.executeUpdate();
             }
         }
+        var zone = features.safeZone();
+        if (zone != null) {
+            try (var statement = connection.prepareStatement("INSERT INTO safe_zone_profiles(land_id, zone_number, custom_name, public_rules) VALUES (?, ?, ?, ?)")) {
+                statement.setString(1, features.landId().toString());
+                statement.setInt(2, zone.number());
+                statement.setString(3, zone.customName());
+                statement.setString(4, zone.publicRules().stream().map(Enum::name).sorted().collect(java.util.stream.Collectors.joining(",")));
+                statement.executeUpdate();
+            }
+        }
     }
     public static void delete(Connection connection, UUID land) throws SQLException {
-        for (String table : List.of("land_warps", "land_environment")) {
+        for (String table : List.of("land_warps", "safe_zone_profiles", "land_environment")) {
             try (var statement = connection.prepareStatement("DELETE FROM " + table + " WHERE land_id = ?")) {
                 statement.setString(1, land.toString()); statement.executeUpdate();
             }

@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard flytingin byrjað. Spælarar kunnu vera á netinum; ger ikki protect broytingar fyrr enn henda skipanin boðar frá liðugtgerð."
   migration-live-complete: "Flyting liðug og virkin: {lands} lendir, {claims} vardir klumpar og {members} limir. Trygdarrit: {backup}. Eingin servara endurbyrjan er neyðug."
 gui:
+  safe-zone-create: "Stovna trygt øki"
+  safe-zone-reset-name: "Endurset sjálvvalda navnið"
   map-west: "Vinstrumegin (vestur)"
   map-north: "Upp (norður)"
   map-south: "Niðan (suður)"
