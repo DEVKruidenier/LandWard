@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard-siirto aloitettu. Pelaajat voivat pysyä verkossa; Älä tee suojausmuutoksia ennen kuin tämä komento ilmoittaa valmistumisesta."
   migration-live-complete: "Siirto on valmis ja aktiivinen: {lands} laskeutuu, {claims} suojatut osat ja {members}-jäsenet. Varmuuskopiointi: {backup}. Palvelinta ei tarvita uudelleen."
 gui:
+  safe-zone-create: "Luo turva-alue"
+  safe-zone-reset-name: "Palauta oletusnimi"
   map-west: "Vasen (länsi)"
   map-north: "Ylös (pohjoinen)"
   map-south: "Alas (etelä)"

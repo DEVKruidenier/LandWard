@@ -47,7 +47,7 @@ public final class LandWardExpansion extends PlaceholderExpansion {
         }
         Land land = lands.landAt(position).orElse(null);
         if (land == null) return unclaimed(player, parameter);
-        if (parameter.equalsIgnoreCase("current_claim")) return land.name();
+        if (parameter.equalsIgnoreCase("current_claim")) return plugin.landName(land, plugin.localeService().localeFor(player));
         if (parameter.equalsIgnoreCase("current_chunk_claimed")) return "true";
         if (lands.isAdministrative(land)) return configured(player, "server-owner-name");
         String ownerName = plugin.getServer().getOfflinePlayer(land.ownerId()).getName();

@@ -30,13 +30,14 @@ final class GuiPositions {
     }
     static Map<Integer, Integer> overrides(String profile) {
         return switch (profile) {
-            case "player:MAIN" -> Map.of(4, 4, 11, 10, 13, 11, 15, 12, 16, 13, 14, 14, 17, 22);
+            case "player:MAIN" -> Map.of(4, 4, 11, 10, 13, 11, 15, 12, 16, 13, 14, 14,
+                    LandManagementGui.MAIN_RENAME_SLOT, 15, 17, 22);
             case "player:MEMBER_MAIN" -> Map.of(4,4,13,12,14,13,15,14);
             case "player:SETTINGS" -> Map.ofEntries(
                     Map.entry(10, 0), Map.entry(19, 1), Map.entry(20, 2),
                     Map.entry(23, 3), Map.entry(24, 4), Map.entry(21, 5),
                     Map.entry(12, 6), Map.entry(11, 7), Map.entry(13, 8),
-                    Map.entry(37, 21), Map.entry(40, 22), Map.entry(43, 23));
+                    Map.entry(37, 21), Map.entry(40, 22));
             case "admin:ADMIN_SETTINGS" -> Map.ofEntries(
                     Map.entry(10, 0), Map.entry(14, 1), Map.entry(19, 2),
                     Map.entry(20, 3), Map.entry(21, 4), Map.entry(15, 5),

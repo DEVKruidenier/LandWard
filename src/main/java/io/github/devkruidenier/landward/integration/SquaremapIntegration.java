@@ -55,7 +55,7 @@ public final class SquaremapIntegration {
         Object polygon = Class.forName("xyz.jpenilla.squaremap.api.marker.Marker").getMethod("polygon", List.class).invoke(null, points);
         Object options = Class.forName("xyz.jpenilla.squaremap.api.marker.MarkerOptions").getMethod("builder").invoke(null);
         Color color = lands.isAdministrative(land) ? ADMIN_PURPLE : Color.GREEN;
-        String tooltip = (lands.isAdministrative(land) ? "LandWard admin claim: " : "LandWard: ") + land.name();
+        String tooltip = (lands.isAdministrative(land) ? "LandWard admin claim: " : "LandWard: ") + plugin.safeZoneLabel(land, "en_US");
         call(options, "strokeColor", color); call(options, "fillColor", color); call(options, "fillOpacity", 0.20D); call(options, "hoverTooltip", tooltip); call(polygon, "markerOptions", options); return polygon;
     }
     private static Object call(Object target, String name, Object... args) throws ReflectiveOperationException {

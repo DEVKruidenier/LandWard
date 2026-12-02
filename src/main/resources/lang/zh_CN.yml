@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard 迁移已开始。玩家可以保持在线，但请在完成提示出现前不要修改领地。"
   migration-live-complete: "迁移已完成并生效：{lands} 个领地、{claims} 个区块和 {members} 位成员。备份：{backup}。无需重启服务器。"
 gui:
+  safe-zone-create: "创建安全区"
+  safe-zone-reset-name: "恢复默认名称"
   map-west: "向左（西）"
   map-north: "向上（北）"
   map-south: "向下（南）"

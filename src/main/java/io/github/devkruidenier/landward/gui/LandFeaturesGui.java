@@ -151,14 +151,16 @@ public final class LandFeaturesGui implements Listener {
                 return;
             }
             if (holder.screen == Screen.CATEGORIES) {
-                if (holder.admin) new ClaimAdminGui(plugin, lands).openMain(player); else new LandManagementGui(plugin, lands).openMain(player);
+                if (!holder.admin) new LandManagementGui(plugin, lands).openMain(player);
+                else if (lands.land(holder.land).filter(lands::isAdministrative).isPresent()) new ClaimAdminGui(plugin, lands).openSafeZone(player, holder.land);
+                else new ClaimAdminGui(plugin, lands).openPlayerClaimDetails(player, holder.land);
             } else open(player, new Holder(holder.land, holder.admin, holder.screen == Screen.WARP || holder.screen == Screen.DELETE ? Screen.WARPS : Screen.CATEGORIES, holder.page, null));
             return;
         }
         switch (holder.screen) {
             case CATEGORIES -> {
                 if (slot == 12) {
-                    if (holder.admin && lands.isAdministrative(lands.land(holder.land).orElseThrow())) new ClaimAdminGui(plugin, lands).openAdminSettings(player);
+                    if (holder.admin && lands.isAdministrative(lands.land(holder.land).orElseThrow())) new ClaimAdminGui(plugin, lands).openAdminSettings(player, holder.land);
                     else if (holder.admin) new ClaimAdminGui(plugin, lands).openPlayerClaimMembers(player, holder.land);
                     else if (manages(player, holder)) new LandManagementGui(plugin, lands).openSettings(player);
                 } else if (slot == 13 && manages(player, holder)) open(player, new Holder(holder.land, holder.admin, Screen.ENVIRONMENT, 0, null));

@@ -26,7 +26,7 @@ import java.util.UUID;
 /** Versioned, lossless backup format used before every storage migration. */
 public final class StorageSnapshotBackup {
     private static final String MAGIC = "LANDWARD-BACKUP";
-    private static final int VERSION = 5;
+    private static final int VERSION = 6;
 
     public void write(Path file, StorageSnapshot snapshot) throws StorageException {
         try {
@@ -49,6 +49,14 @@ public final class StorageSnapshotBackup {
                         writeUuid(output, warp.id()); output.writeUTF(warp.name()); writeUuid(output, warp.worldId());
                         output.writeDouble(warp.x()); output.writeDouble(warp.y()); output.writeDouble(warp.z());
                         output.writeFloat(warp.yaw()); output.writeFloat(warp.pitch());
+                    }
+                    var zone = features.safeZone();
+                    output.writeBoolean(zone != null);
+                    if (zone != null) {
+                        output.writeInt(zone.number());
+                        output.writeUTF(zone.customName());
+                        for (var rule : io.github.devkruidenier.landward.model.SafeZoneProfile.Rule.values())
+                            output.writeBoolean(zone.publicRules().contains(rule));
                     }
                 }
                 io.github.devkruidenier.landward.blockprotection.ProtectionBackup.write(output, snapshot);
@@ -77,7 +85,16 @@ public final class StorageSnapshotBackup {
                     int warpCount = count(input); var warps = new ArrayList<io.github.devkruidenier.landward.model.LandWarp>();
                     for (int w = 0; w < warpCount; w++) warps.add(new io.github.devkruidenier.landward.model.LandWarp(readUuid(input), input.readUTF(), readUuid(input),
                             input.readDouble(), input.readDouble(), input.readDouble(), input.readFloat(), input.readFloat()));
-                    features.add(new io.github.devkruidenier.landward.model.LandFeatures(land, new io.github.devkruidenier.landward.model.EnvironmentSettings(rules), warps));
+                    io.github.devkruidenier.landward.model.SafeZoneProfile zone = null;
+                    if (version >= 6 && input.readBoolean()) {
+                        int number = input.readInt();
+                        String name = input.readUTF();
+                        var access = java.util.EnumSet.noneOf(io.github.devkruidenier.landward.model.SafeZoneProfile.Rule.class);
+                        for (var rule : io.github.devkruidenier.landward.model.SafeZoneProfile.Rule.values())
+                            if (input.readBoolean()) access.add(rule);
+                        zone = new io.github.devkruidenier.landward.model.SafeZoneProfile(number, name, access);
+                    }
+                    features.add(new io.github.devkruidenier.landward.model.LandFeatures(land, new io.github.devkruidenier.landward.model.EnvironmentSettings(rules), warps, zone));
                 }
             }
             var personal = version >= 5 ? io.github.devkruidenier.landward.blockprotection.ProtectionBackup.read(input) : new io.github.devkruidenier.landward.blockprotection.ProtectionBackup.Data(List.of(),List.of());

@@ -93,6 +93,8 @@ admin:
   migration-live-started: "Migrarea LandWard a început. Jucătorii pot rămâne online; nu faceți modificări de protecție până când această comandă nu raportează finalizarea."
   migration-live-complete: "Migrație completă și activă: terenuri {lands}, bucăți protejate {claims} și membri {members}. Backup: {backup}. Nu este necesară repornirea serverului."
 gui:
+  safe-zone-create: "Creează o zonă sigură"
+  safe-zone-reset-name: "Restabilește numele implicit"
   map-west: "Stânga (vest)"
   map-north: "Sus (la nord)"
   map-south: "Jos (sud)"

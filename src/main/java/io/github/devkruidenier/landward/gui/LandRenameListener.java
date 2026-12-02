@@ -40,7 +40,17 @@ public final class LandRenameListener implements Listener {
     public void beginCreate(Player player) { plugin.scheduler().player(player, () -> openAnvil(player, true)); }
 
     private void openAnvil(Player player, boolean creating) {
+        openAnvil(player, creating, null);
+    }
+
+    void beginSafeZone(Player player, UUID zone) {
+        if (zone != null && player.hasPermission("landward.admin") && landManager.safeZone(zone) != null)
+            openAnvil(player, false, zone);
+    }
+
+    private void openAnvil(Player player, boolean creating, UUID zone) {
         RenameAnvilHolder holder = new RenameAnvilHolder(creating);
+        holder.safeZone(zone);
         String locale = plugin.localeService().localeFor(player);
         AnvilView view = NativeAnvilInput.create(player,
                 plugin.localeService().message(locale, creating ? "gui.create-anvil-title" : "gui.management-rename"));
@@ -52,7 +62,8 @@ public final class LandRenameListener implements Listener {
         ItemMeta meta = input.getItemMeta();
         // A single whitespace seed gives creation a truly empty text field.
         // The native AnvilView text is the only accepted source of a name.
-        String currentName = creating ? " "
+        String currentName = zone != null ? landManager.land(zone).map(land -> plugin.landName(land, locale)).orElse(" ")
+                : creating ? " "
                 : landManager.ownedBy(player.getUniqueId()).map(land -> land.name()).orElse(" ");
         meta.setDisplayName(currentName);
         input.setItemMeta(meta);
@@ -85,7 +96,7 @@ public final class LandRenameListener implements Listener {
                 plugin.localeService().message(plugin.localeService().localeFor(event.getView().getPlayer()), "gui.hint-anvil")));
         result.setItemMeta(meta);
         event.setResult(result);
-        configureRepairCost(event.getView(), holder.creating() ? 0 : renameCost());
+        configureRepairCost(event.getView(), holder.creating() || holder.safeZone() != null ? 0 : renameCost());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -103,6 +114,20 @@ public final class LandRenameListener implements Listener {
     }
 
     private void submit(Player player, RenameAnvilHolder holder, String name) {
+        if (holder.safeZone() != null) {
+            if (!player.hasPermission("landward.admin")) { player.closeInventory(); return; }
+            String locale = plugin.localeService().localeFor(player);
+            try {
+                landManager.renameSafeZone(holder.safeZone(), name);
+                plugin.syncMapIntegrations();
+                new ClaimAdminGui(plugin, landManager).openSafeZone(player, holder.safeZone());
+            } catch (IllegalArgumentException invalid) {
+                player.sendMessage(plugin.localeService().message(locale, "land.invalid-name"));
+            } catch (StorageException failed) {
+                player.sendMessage(plugin.localeService().message(locale, "general.storage-error"));
+            }
+            return;
+        }
         if (holder.creating()) {
             player.closeInventory();
             create(player, name);

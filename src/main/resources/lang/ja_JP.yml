@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard の移行を開始しました。プレイヤーはオンラインのままで構いませんが、完了メッセージまでクレームを変更しないでください。"
   migration-live-complete: "移行が完了し有効になりました: 土地 {lands}、チャンク {claims}、メンバー {members}。バックアップ: {backup}。サーバーの再起動は不要です。"
 gui:
+  safe-zone-create: "セーフゾーンを作成"
+  safe-zone-reset-name: "既定の名前に戻す"
   map-west: "左（西）"
   map-north: "上（北）"
   map-south: "下（南）"

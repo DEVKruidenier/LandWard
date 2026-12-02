@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 /** In-game member management: select members, toggle rights and remove them. */
 public final class LandManagementGui {
     static final int MAIN_MEMBER_LANDS_SLOT = 9;
+    static final int MAIN_RENAME_SLOT = 12;
     private static final int LARGE_SIZE = 54;
     private static final int COMPACT_SIZE = 27;
     private final LandWardPlugin plugin;
@@ -55,8 +56,9 @@ public final class LandManagementGui {
         inventory.setItem(13, item(Material.ENDER_PEARL, message(player, "gui.management-teleport"), NamedTextColor.AQUA, List.of(message(player, "gui.management-teleport-hint"))));
         inventory.setItem(15, item(Material.COMPARATOR, message(player, "gui.management-settings"), NamedTextColor.YELLOW, List.of(message(player, "gui.management-settings-hint"))));
         if (plugin.blockProtections().visible(player,land.id())) inventory.setItem(14,plugin.blockProtectionGui().entry(player));
+        inventory.setItem(MAIN_RENAME_SLOT, item(Material.NAME_TAG, message(player, "gui.management-rename"),
+                NamedTextColor.YELLOW, List.of(message(player, "gui.management-rename-hint"))));
         inventory.setItem(17, item(Material.HOPPER, message(player, "gui.management-delete-land"), NamedTextColor.RED, List.of(message(player, "gui.management-delete-land-hint"))));
-        inventory.setItem(26, item(Material.ARROW, message(player, "gui.management-back"), NamedTextColor.YELLOW, List.of()));
         GuiLayout.open(player, inventory, plugin);
     }
 
@@ -125,7 +127,6 @@ public final class LandManagementGui {
         // Row 5: membership and land administration.
         inventory.setItem(37, item(Material.LIME_DYE, message(player, "gui.management-add-member"), NamedTextColor.GREEN, List.of(message(player, "gui.management-choose-online"))));
         inventory.setItem(40, item(Material.PLAYER_HEAD, message(player, "gui.management-members"), NamedTextColor.AQUA, List.of(message(player, "gui.management-manage-rights"))));
-        inventory.setItem(43, item(Material.NAME_TAG, message(player, "gui.management-rename"), NamedTextColor.YELLOW, List.of(message(player, "gui.management-rename-hint"))));
         inventory.setItem(53, item(Material.ARROW, message(player, "gui.management-back"), NamedTextColor.YELLOW, List.of()));
         GuiLayout.open(player, inventory, plugin);
     }

@@ -93,6 +93,8 @@ admin:
   migration-live-started: "Quá trình di chuyển LandWard đã bắt đầu. Người chơi có thể trực tuyến; không thực hiện các thay đổi bảo vệ cho đến khi lệnh này báo cáo hoàn thành."
   migration-live-complete: "Quá trình di chuyển đã hoàn tất và đang hoạt động: vùng đất {lands}, các khối được bảo vệ {claims} và các thành viên {members}. Sao lưu: {backup}. Không cần khởi động lại máy chủ."
 gui:
+  safe-zone-create: "Tạo vùng an toàn"
+  safe-zone-reset-name: "Khôi phục tên mặc định"
   map-west: "Trái (tây)"
   map-north: "Lên (hướng bắc)"
   map-south: "Xuống (phía nam)"

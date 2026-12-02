@@ -93,6 +93,8 @@ admin:
   migration-live-started: "Migrace LandWard byla zahájena. Hráči mohou zůstat online; neprovádějte změny ochrany, dokud tento příkaz neoznámí dokončení."
   migration-live-complete: "Migrace dokončena a aktivní: {lands} přistane, {claims} chráněné bloky a členové {members}. Záloha: {backup}. Není potřeba restart serveru."
 gui:
+  safe-zone-create: "Vytvořit bezpečnou zónu"
+  safe-zone-reset-name: "Obnovit výchozí název"
   map-west: "vlevo (západ)"
   map-north: "Nahoru (sever)"
   map-south: "Dolů (jih)"

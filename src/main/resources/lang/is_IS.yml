@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard flutningur hafinn. Spilarar mega vera á netinu; ekki gera verndarbreytingar fyrr en þessi skipun tilkynnir að henni sé lokið."
   migration-live-complete: "Flutningi lokið og virkt: {lands} lönd, {claims} verndaðir klumpur og {members} meðlimir. Öryggisafrit: {backup}. Engin endurræsa miðlara er nauðsynleg."
 gui:
+  safe-zone-create: "Búa til öruggt svæði"
+  safe-zone-reset-name: "Endurheimta sjálfgefið heiti"
   map-west: "Vinstri (vestur)"
   map-north: "Upp (norður)"
   map-south: "Niður (suður)"

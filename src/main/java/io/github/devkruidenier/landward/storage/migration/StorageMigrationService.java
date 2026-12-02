@@ -131,8 +131,12 @@ public final class StorageMigrationService {
         }
         Set<UUID> featureLands = new HashSet<>();
         Set<UUID> warpIds = new HashSet<>();
+        Set<Integer> zoneNumbers = new HashSet<>();
         for (var features : snapshot.features()) {
             if (!landIds.contains(features.landId()) || !featureLands.add(features.landId())) throw new StorageException("Invalid feature land reference", null);
+            if (features.safeZone() != null
+                    && (!admins.contains(features.landId()) || !zoneNumbers.add(features.safeZone().number())))
+                throw new StorageException("Invalid Safe Zone identity", null);
             for (var warp : features.warps()) {
                 if (admins.contains(features.landId()) || !warpIds.add(warp.id())
                         || !features.landId().equals(claimsByPosition.get(warp.chunk())))

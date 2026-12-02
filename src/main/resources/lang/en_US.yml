@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard migration started. Players may stay online; do not make claim changes until this command reports completion."
   migration-live-complete: "Migration complete and active: {lands} lands, {claims} claims and {members} members. Backup: {backup}. No server restart is needed."
 gui:
+  safe-zone-create: "Create Safe Zone"
+  safe-zone-reset-name: "Restore default name"
   map-west: "Left (west)"
   map-north: "Up (north)"
   map-south: "Down (south)"

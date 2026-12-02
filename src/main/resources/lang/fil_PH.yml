@@ -93,6 +93,8 @@ admin:
   migration-live-started: "Nagsimula ang paglipat ng LandWard. Maaaring manatili online ang mga manlalaro; huwag gumawa ng mga pagbabagong protektahan hanggang sa maiulat ng command na ito ang pagkumpleto."
   migration-live-complete: "Kumpleto at aktibo ang paglipat: {lands} lands, {claims} protected chunks at {members} na mga miyembro. Backup: {backup}. Walang server restart ang kailangan."
 gui:
+  safe-zone-create: "Gumawa ng ligtas na sona"
+  safe-zone-reset-name: "Ibalik ang default na pangalan"
   map-west: "Kaliwa (kanluran)"
   map-north: "Pataas (hilaga)"
   map-south: "Pababa (timog)"

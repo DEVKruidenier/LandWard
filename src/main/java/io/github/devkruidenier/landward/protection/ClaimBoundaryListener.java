@@ -39,9 +39,9 @@ public final class ClaimBoundaryListener implements Listener {
         String locale = plugin.localeService().localeFor(player);
         if (current.isPresent()) {
             Land land = current.get();
-            actionbar(player, plugin.localeService().message(locale, "territory.entered", Map.of("name", land.name())), ChatColor.AQUA);
+            actionbar(player, plugin.localeService().message(locale, "territory.entered", Map.of("name", plugin.landName(land, locale))), ChatColor.AQUA);
         } else if (previous.isPresent()) {
-            actionbar(player, plugin.localeService().message(locale, "territory.left", Map.of("name", previous.get().name())), ChatColor.GRAY);
+            actionbar(player, plugin.localeService().message(locale, "territory.left", Map.of("name", plugin.landName(previous.get(), locale))), ChatColor.GRAY);
         }
     }
 

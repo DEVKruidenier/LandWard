@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard-migrering startede. Spillere kan blive online; foretag ikke beskyttelsesændringer, før denne kommando rapporterer fuldførelse."
   migration-live-complete: "Migration komplet og aktiv: {lands} lander, {claims} beskyttede bidder og {members} medlemmer. Backup: {backup}. Ingen servergenstart er nødvendig."
 gui:
+  safe-zone-create: "Opret sikker zone"
+  safe-zone-reset-name: "Gendan standardnavnet"
   map-west: "Venstre (vest)"
   map-north: "Op (nord)"
   map-south: "Ned (syd)"

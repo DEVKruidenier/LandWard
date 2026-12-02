@@ -12,7 +12,7 @@ protect—no golden shovel, selection wand or claim shop required.
 
 - Visual chunk map centred on the player's current chunk.
 - Player lands with member management and configurable member rights.
-- Dedicated administrator tools for player-claim moderation and Safe Zones.
+- Dedicated administrator tools for player-claim moderation and named, color-coded Safe Zones with independent settings and a teleport button.
 - Optional SQLite or MySQL/MariaDB storage with live migration tools.
 - Optional Vault economy, WorldGuard, BlueMap, Squaremap, Pl3xMap, Plan,
   PlaceholderAPI, bStats and combat-tagger integrations.

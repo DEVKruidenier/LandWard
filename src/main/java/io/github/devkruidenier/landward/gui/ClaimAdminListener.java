@@ -2,6 +2,9 @@ package io.github.devkruidenier.landward.gui;
 
 import io.github.devkruidenier.landward.LandWardPlugin;
 import io.github.devkruidenier.landward.claim.LandManager;
+import io.github.devkruidenier.landward.model.ChunkPosition;
+import io.github.devkruidenier.landward.model.SafeZoneProfile.Rule;
+import io.github.devkruidenier.landward.storage.StorageException;
 import org.bukkit.ChatColor;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -20,7 +23,13 @@ public final class ClaimAdminListener implements Listener {
     private final LandWardPlugin plugin;
     private final LandManager lands;
 
-    public ClaimAdminListener(LandWardPlugin plugin, LandManager lands) { this.plugin = plugin; this.lands = lands; }
+    private final LandRenameListener renameListener;
+
+    public ClaimAdminListener(LandWardPlugin plugin, LandManager lands, LandRenameListener renameListener) {
+        this.plugin = plugin;
+        this.lands = lands;
+        this.renameListener = renameListener;
+    }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent event) {
@@ -41,11 +50,11 @@ public final class ClaimAdminListener implements Listener {
         ClaimAdminGui gui = new ClaimAdminGui(plugin, lands);
         if (holder.screen() == ClaimAdminHolder.Screen.MAIN) {
             if (slot == 9) gui.openPlayerClaims(player);
-            else if (slot == 11) new LandMapGui(plugin, lands).openAdminClaims(player);
+            else if (slot == 11) gui.openSafeZones(player);
             else if (slot == 13) {
-                var safeZone = lands.administrativeLand();
-                if (safeZone.isPresent()) plugin.landFeaturesGui().open(player, safeZone.get().id(), true);
-                else gui.openAdminSettings(player);
+                UUID zone = currentZone(player);
+                if (zone != null) plugin.landFeaturesGui().open(player, zone, true);
+                else gui.openSafeZones(player);
             }
             else if (slot == 15) {
                 plugin.scheduler().global(() -> {
@@ -61,8 +70,37 @@ public final class ClaimAdminListener implements Listener {
                 });
             }
             else if (slot == 17) gui.openWorlds(player);
-            else if (slot == 20) gui.openAdminLandDeleteConfirmation(player);
-            else if (slot == 26) player.closeInventory();
+            else if (slot == 20) {
+                UUID zone = currentZone(player);
+                if (zone == null) gui.openSafeZones(player);
+                else gui.openAdminLandDeleteConfirmation(player, zone);
+            }
+            return;
+        }
+        if (holder.screen() == ClaimAdminHolder.Screen.SAFE_ZONES) {
+            if (slot == 53) gui.openMain(player);
+            else if (slot == 49) createSafeZone(player, gui);
+            else if (holder.landsBySlot().containsKey(slot)) gui.openSafeZone(player, holder.landsBySlot().get(slot));
+            return;
+        }
+        UUID zoneId = holder.selectedLandId();
+        if (holder.screen() == ClaimAdminHolder.Screen.SAFE_ZONE) {
+            if (slot == 26 || lands.safeZone(zoneId) == null) { gui.openSafeZones(player); return; }
+            switch (slot) {
+                case 9 -> new LandMapGui(plugin, lands).openAdminClaims(player, zoneId);
+                case 10 -> plugin.landFeaturesGui().open(player, zoneId, true);
+                case 11 -> teleportToClaim(player, gui, zoneId);
+                case 12 -> gui.openAdminMemberList(player, zoneId);
+                case 14 -> renameListener.beginSafeZone(player, zoneId);
+                case 16 -> {
+                    try {
+                        lands.renameSafeZone(zoneId, "");
+                        plugin.syncMapIntegrations();
+                    } catch (StorageException exception) { message(player, "general.storage-error"); }
+                    gui.openSafeZone(player, zoneId);
+                }
+                case 17 -> gui.openAdminLandDeleteConfirmation(player, zoneId);
+            }
             return;
         }
         if (holder.screen() == ClaimAdminHolder.Screen.PLAYER_CLAIMS) {
@@ -77,7 +115,7 @@ public final class ClaimAdminListener implements Listener {
             if (landId == null) { gui.openPlayerClaims(player); return; }
             if (slot == 26) { gui.openPlayerClaims(player); return; }
             if (slot == 10) {
-                if (!gui.teleportToClaim(player, landId)) player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "admin.claim-no-teleport"));
+                teleportToClaim(player, gui, landId);
                 return;
             }
             if (slot == 12) { player.closeInventory(); plugin.adminOwnerChangeListener().begin(player, landId); return; }
@@ -120,65 +158,67 @@ public final class ClaimAdminListener implements Listener {
                     player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));
                 }
             }
-            if (slot == 11 || slot == 15 || slot == 26) gui.openMain(player);
+            if (slot == 11) gui.openSafeZones(player);
+            else if (slot == 15 || slot == 26) gui.openSafeZone(player, zoneId);
             return;
         }
         if (holder.screen() == ClaimAdminHolder.Screen.ADMIN_SETTINGS) {
-            if (slot == 10 && !plugin.pvpAllowed(player.getLocation())) { gui.openAdminSettings(player); return; }
-            if (slot == 53) { gui.openMain(player); return; }
-            if (slot == 37) { gui.openAdminMemberChoices(player); return; }
-            if (slot == 40) { gui.openAdminMemberList(player); return; }
-            String key = switch (slot) {
-                case 10 -> "protection.allow-pvp";
-                case 11 -> "protection.allow-hostile-mob-kills";
-                case 12 -> "protection.allow-passive-mob-kills";
-                case 13 -> "protection.allow-hostile-mob-spawns";
-                case 14 -> "protection.allow-build";
-                case 15 -> "protection.allow-entities";
-                case 19 -> "protection.allow-containers";
-                case 20 -> "protection.allow-doors";
-                case 21 -> "protection.allow-interactions";
+            if (slot == 10 && !gui.pvpAvailable(player, zoneId)) { gui.openAdminSettings(player, zoneId); return; }
+            if (slot == 53) { plugin.landFeaturesGui().open(player, zoneId, true); return; }
+            if (slot == 37) { gui.openAdminMemberChoices(player, zoneId); return; }
+            if (slot == 40) { gui.openAdminMemberList(player, zoneId); return; }
+            Rule rule = switch (slot) {
+                case 10 -> Rule.PVP;
+                case 11 -> Rule.HOSTILE_MOB_KILLS;
+                case 12 -> Rule.PASSIVE_MOB_KILLS;
+                case 13 -> Rule.HOSTILE_MOB_SPAWNS;
+                case 14 -> Rule.BUILD;
+                case 15 -> Rule.ENTITIES;
+                case 19 -> Rule.CONTAINERS;
+                case 20 -> Rule.DOORS;
+                case 21 -> Rule.INTERACTIONS;
                 default -> null;
             };
-            if (key != null) {
-                String path = "admin-claims." + key;
-                plugin.toggleConfigValue(path);
-                gui.openAdminSettings(player);
+            if (rule != null) {
+                try { lands.toggleSafeZoneRule(zoneId, rule); }
+                catch (StorageException exception) { message(player, "general.storage-error"); }
+                gui.openAdminSettings(player, zoneId);
             }
             return;
         }
         if (holder.screen() == ClaimAdminHolder.Screen.ADMIN_ADD_MEMBERS) {
-            if (slot == 53) { gui.openAdminSettings(player); return; }
+            if (slot == 53) { gui.openAdminMemberList(player, zoneId); return; }
             UUID member = holder.playersBySlot().get(slot);
             if (member != null) {
                 try {
-                    lands.addAdministrativeMember(member);
+                    lands.addAdministrativeMember(zoneId, member);
                     plugin.refreshAnalyticsIntegration();
                 } catch (io.github.devkruidenier.landward.storage.StorageException exception) {
                     player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));
                 }
-                gui.openAdminMemberList(player);
+                gui.openAdminMemberList(player, zoneId);
             }
             return;
         }
         if (holder.screen() == ClaimAdminHolder.Screen.ADMIN_MEMBERS) {
-            if (slot == 53) { gui.openAdminSettings(player); return; }
+            if (slot == 53) { gui.openSafeZone(player, zoneId); return; }
+            if (slot == 49) { gui.openAdminMemberChoices(player, zoneId); return; }
             UUID member = holder.playersBySlot().get(slot);
-            if (member != null) gui.openAdminMemberActions(player, member);
+            if (member != null) gui.openAdminMemberActions(player, zoneId, member);
             return;
         }
         if (holder.screen() == ClaimAdminHolder.Screen.ADMIN_MEMBER) {
-            if (slot == 26) { gui.openAdminMemberList(player); return; }
+            if (slot == 26) { gui.openAdminMemberList(player, zoneId); return; }
             UUID member = holder.selectedMemberId();
-            if (member == null) { gui.openAdminMemberList(player); return; }
+            if (member == null) { gui.openAdminMemberList(player, zoneId); return; }
             if (slot == 22) {
                 try {
-                    lands.removeAdministrativeMember(member);
+                    lands.removeAdministrativeMember(zoneId, member);
                     plugin.refreshAnalyticsIntegration();
                 } catch (io.github.devkruidenier.landward.storage.StorageException exception) {
                     player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));
                 }
-                gui.openAdminMemberList(player);
+                gui.openAdminMemberList(player, zoneId);
                 return;
             }
             io.github.devkruidenier.landward.model.MemberPermissions.Permission permission = switch (slot) {
@@ -188,8 +228,7 @@ public final class ClaimAdminListener implements Listener {
                 default -> null;
             };
             if (permission != null) {
-                var land = lands.administrativeLand().orElse(null);
-                var current = land == null ? null : lands.members(land.id()).stream()
+                var current = lands.members(zoneId).stream()
                         .filter(value -> value.playerId().equals(member)).findFirst().orElse(null);
                 if (current != null) {
                     boolean enabled = switch (permission) {
@@ -198,13 +237,13 @@ public final class ClaimAdminListener implements Listener {
                         case ENTITIES -> !current.permissions().entities();
                     };
                     try {
-                        lands.updateAdministrativeMemberPermission(member, permission, enabled);
+                        lands.updateAdministrativeMemberPermission(zoneId, member, permission, enabled);
                         plugin.refreshAnalyticsIntegration();
                     } catch (io.github.devkruidenier.landward.storage.StorageException exception) {
                         player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "general.storage-error"));
                     }
                 }
-                gui.openAdminMemberActions(player, member);
+                gui.openAdminMemberActions(player, zoneId, member);
             }
             return;
         }
@@ -215,6 +254,42 @@ public final class ClaimAdminListener implements Listener {
         if (world == null) { gui.openWorlds(player); return; }
         plugin.setLandWorldEnabled(world, !plugin.isLandWorld(world));
         gui.openWorlds(player);
+    }
+
+    private static ChunkPosition currentChunk(Player player) {
+        var location = player.getLocation();
+        return new ChunkPosition(location.getWorld().getUID(), location.getBlockX() >> 4, location.getBlockZ() >> 4);
+    }
+
+    private UUID currentZone(Player player) {
+        return lands.landAt(currentChunk(player)).filter(lands::isAdministrative)
+                .map(land -> land.id()).orElse(null);
+    }
+
+    private void createSafeZone(Player player, ClaimAdminGui gui) {
+        if (!plugin.isLandWorld(player.getWorld())) { message(player, "claim.world-disabled"); return; }
+        String locale = plugin.localeService().localeFor(player);
+        try {
+            var result = lands.createSafeZone(plugin.getConfig().getString("admin-claims.default-name", ""),
+                    currentChunk(player), plugin.safeZoneDefaults());
+            if (result.status() == LandManager.AdminClaimStatus.CREATED) {
+                plugin.syncMapIntegrations();
+                plugin.refreshAnalyticsIntegration();
+                gui.openSafeZone(player, result.land().id());
+            } else if (result.land() != null) {
+                player.sendMessage(plugin.localeService().message(locale, "claim.already-claimed",
+                        java.util.Map.of("name", plugin.landName(result.land(), locale))));
+            }
+        } catch (IllegalArgumentException exception) { message(player, "land.invalid-name"); }
+        catch (StorageException exception) { message(player, "general.storage-error"); }
+    }
+
+    private void teleportToClaim(Player player, ClaimAdminGui gui, UUID landId) {
+        if (!gui.teleportToClaim(player, landId)) message(player, "admin.claim-no-teleport");
+    }
+
+    private void message(Player player, String key) {
+        player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), key));
     }
 
     @EventHandler(priority = EventPriority.HIGH)

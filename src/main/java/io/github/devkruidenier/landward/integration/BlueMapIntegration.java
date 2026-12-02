@@ -121,7 +121,7 @@ public final class BlueMapIntegration {
         // perspective view, so their borders appear to separate or overlap.
         // Keep every LandWard marker in the world on one shared low plane instead.
         float markerY = world.getSeaLevel() + 1.0F;
-        Object marker = markerType.getConstructor(String.class, shapeType, float.class).newInstance(land.name(), shape, markerY);
+        Object marker = markerType.getConstructor(String.class, shapeType, float.class).newInstance(plugin.safeZoneLabel(land, "en_US"), shape, markerY);
         invoke(marker, "setDepthTestEnabled", false);
         if (landManager.isAdministrative(land)) {
             Class<?> colorType = Class.forName("de.bluecolored.bluemap.api.math.Color");
@@ -129,7 +129,7 @@ public final class BlueMapIntegration {
             Object fill = colorType.getConstructor(int.class, int.class, int.class, float.class).newInstance(168, 85, 247, 0.20F);
             invoke(marker, "setColors", line, fill);
         }
-        invoke(marker, "setDetail", (landManager.isAdministrative(land) ? "LandWard admin claim: " : "LandWard claim: ") + land.name());
+        invoke(marker, "setDetail", (landManager.isAdministrative(land) ? "LandWard admin claim: " : "LandWard claim: ") + plugin.safeZoneLabel(land, "en_US"));
         return marker;
     }
 

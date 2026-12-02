@@ -93,6 +93,8 @@ admin:
   migration-live-started: "LandWard geçişi başladı. Oyuncular çevrimiçi kalabilir; tamamlanma mesajına kadar claim değiştirmeyin."
   migration-live-complete: "Geçiş tamamlandı ve etkin: {lands} arazi, {claims} claim ve {members} üye. Yedek: {backup}. Sunucuyu yeniden başlatmak gerekmez."
 gui:
+  safe-zone-create: "Güvenli bölge oluştur"
+  safe-zone-reset-name: "Varsayılan adı geri yükle"
   map-west: "Sol (batı)"
   map-north: "Yukarı (kuzey)"
   map-south: "Aşağı (güney)"

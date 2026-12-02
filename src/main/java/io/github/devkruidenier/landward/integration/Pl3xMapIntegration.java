@@ -51,7 +51,7 @@ public final class Pl3xMapIntegration {
             boolean administrative = lands.isAdministrative(land);
             json.append("\n    {\"type\":\"rect\",\"data\":{\"key\":\"claim_").append(claim.position().x()).append('_').append(claim.position().z())
                     .append("\",\"point1\":{\"x\":").append(x).append(",\"z\":").append(z).append("},\"point2\":{\"x\":").append(claim.position().maxBlockXExclusive()).append(",\"z\":").append(claim.position().maxBlockZExclusive())
-                    .append("}},\"options\":{\"tooltip\":{\"content\":\"").append(escape((administrative ? "LandWard admin claim: " : "LandWard: ") + land.name())).append("\"},\"fill\":{\"color\":").append(administrative ? ADMIN_PURPLE : PLAYER_GREEN).append(",\"opacity\":0.20}}}");
+                    .append("}},\"options\":{\"tooltip\":{\"content\":\"").append(escape((administrative ? "LandWard admin claim: " : "LandWard: ") + plugin.safeZoneLabel(land, "en_US"))).append("\"},\"fill\":{\"color\":").append(administrative ? ADMIN_PURPLE : PLAYER_GREEN).append(",\"opacity\":0.20}}}");
         }
         return json.append("\n  ]\n}\n").toString();
     }
