@@ -1,4 +1,4 @@
-![LandWard banner](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/landward-banner-v2.png)
+![LandWard banner](https://raw.githubusercontent.com/wiki/DEVKruidenier/LandWard/images/landward-banner-v3.png)
 
 # LandWard
 
