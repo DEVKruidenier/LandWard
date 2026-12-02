@@ -99,6 +99,7 @@ public final class ClaimAdminGui {
         holder.inventory(inventory);
         inventory.setItem(9, zoneButton(locale, Material.FILLED_MAP, "gui.management-chunk-map", NamedTextColor.AQUA, "gui.management-open-map"));
         inventory.setItem(10, zoneButton(locale, Material.COMPARATOR, "gui.admin-settings", NamedTextColor.LIGHT_PURPLE, "gui.admin-settings-hint"));
+        inventory.setItem(11, zoneButton(locale, Material.ENDER_PEARL, "gui.admin-teleport", NamedTextColor.AQUA, "gui.admin-teleport-hint"));
         inventory.setItem(12, zoneButton(locale, Material.PLAYER_HEAD, "gui.management-members", NamedTextColor.AQUA, "gui.admin-members-hint"));
         inventory.setItem(14, zoneButton(locale, Material.NAME_TAG, "gui.management-rename", NamedTextColor.AQUA, "gui.management-rename-hint"));
         inventory.setItem(16, zoneButton(locale, Material.PAPER, "gui.safe-zone-reset-name", NamedTextColor.YELLOW, "gui.admin-default-name"));

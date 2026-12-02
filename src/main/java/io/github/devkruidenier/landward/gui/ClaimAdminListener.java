@@ -89,6 +89,7 @@ public final class ClaimAdminListener implements Listener {
             switch (slot) {
                 case 9 -> new LandMapGui(plugin, lands).openAdminClaims(player, zoneId);
                 case 10 -> plugin.landFeaturesGui().open(player, zoneId, true);
+                case 11 -> teleportToClaim(player, gui, zoneId);
                 case 12 -> gui.openAdminMemberList(player, zoneId);
                 case 14 -> renameListener.beginSafeZone(player, zoneId);
                 case 16 -> {
@@ -114,7 +115,7 @@ public final class ClaimAdminListener implements Listener {
             if (landId == null) { gui.openPlayerClaims(player); return; }
             if (slot == 26) { gui.openPlayerClaims(player); return; }
             if (slot == 10) {
-                if (!gui.teleportToClaim(player, landId)) player.sendMessage(plugin.localeService().message(plugin.localeService().localeFor(player), "admin.claim-no-teleport"));
+                teleportToClaim(player, gui, landId);
                 return;
             }
             if (slot == 12) { player.closeInventory(); plugin.adminOwnerChangeListener().begin(player, landId); return; }
@@ -281,6 +282,10 @@ public final class ClaimAdminListener implements Listener {
             }
         } catch (IllegalArgumentException exception) { message(player, "land.invalid-name"); }
         catch (StorageException exception) { message(player, "general.storage-error"); }
+    }
+
+    private void teleportToClaim(Player player, ClaimAdminGui gui, UUID landId) {
+        if (!gui.teleportToClaim(player, landId)) message(player, "admin.claim-no-teleport");
     }
 
     private void message(Player player, String key) {

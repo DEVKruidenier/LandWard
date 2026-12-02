@@ -2,6 +2,10 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.0.7.0-beta2] - 2026-12-02
+
+- Add a dedicated teleport button to the management menu of each Safe Zone.
+
 ## [1.0.7.0-beta1] - 2026-12-02
 
 - Create and manage multiple independent admin claims with per-zone settings, members and persistent map colors.
