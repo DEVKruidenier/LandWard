@@ -2,22 +2,13 @@
 
 All notable changes to LandWard will be documented here.
 
-## [1.0.7.0-beta2] - 2026-12-02
-
-- Add a dedicated teleport button to the management menu of each Safe Zone.
-
-## [1.0.7.0-beta1] - 2026-12-02
+## [1.0.7.0] - 2026-12-02
 
 - Create and manage multiple independent admin claims with per-zone settings, members and persistent map colors.
 - Rename individual zones or restore the translated Safe Zone name while keeping their chunks and settings.
+- Add a dedicated teleport button to the management menu of each Safe Zone.
 - Preserve existing admin claims and include new zone profiles in SQLite, MySQL and storage backups.
-
-## [1.0.6.3-beta2] - 2026-12-02
-
 - Remove the Back arrow from the ClaimAdmin main menu.
-
-## [1.0.6.3-beta1] - 2026-12-02
-
 - Move the Rename land button to the middle row of the owner's main menu, immediately after Block Protection.
 - Show the Back arrow only in submenus of the owner's land menu.
 
