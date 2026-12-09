@@ -22,6 +22,7 @@ public final class ChunkMapServerProbe {
     private final UUID owner = UUID.randomUUID();
     private final AtomicReference<Location> teleportTarget = new AtomicReference<>();
     private boolean allowTeleport;
+    private int experience = 500;
     private Location location;
     private Player player;
     private int checks;
@@ -34,6 +35,8 @@ public final class ChunkMapServerProbe {
             case "getLocation" -> location.clone(); case "getLocale" -> "en_us";
             case "hasPermission", "isOp" -> permission[0];
             case "isOnline" -> true;
+            case "getTotalExperience" -> experience;
+            case "giveExp" -> { experience += (int) args[0]; yield null; }
             case "openInventory" -> { GuiLayout.forget(top); top = (Inventory)args[0]; yield view(top, bottom); }
             case "getOpenInventory" -> view(top, bottom);
             case "getInventory" -> null;
@@ -47,7 +50,10 @@ public final class ChunkMapServerProbe {
             default -> method.getReturnType() == boolean.class ? false : method.getReturnType() == int.class ? 0 : null;
         });
         var previous = new HashMap<String,Object>();
-        for (String path : List.of("claims.disabled-worlds","claims.maximum-chunks-per-land","claims.map-navigation-limit","integrations.vanilla-spawn-protection.enabled","payments.mode")) previous.put(path, plugin.getConfig().get(path));
+        for (String path : List.of("claims.disabled-worlds","claims.maximum-chunks-per-land","claims.map-navigation-limit",
+                "integrations.vanilla-spawn-protection.enabled","payments.mode","payments.experience-points-per-chunk")) {
+            previous.put(path, plugin.getConfig().get(path));
+        }
         Files.createDirectories(plugin.getDataFolder().toPath().resolve("probe"));
         var storage = new SqliteLandStorage(plugin.getDataFolder().toPath().resolve("probe").resolve(UUID.randomUUID()+".db"));
         try {
@@ -81,9 +87,15 @@ public final class ChunkMapServerProbe {
             steps.check(() -> {
                 check(holder().viewport().offsetX()==2,"Right moves east twice");
                 check(holder().chunksBySlot().get(21).equals(new ChunkPosition(first.worldId(),1,0)),"Shifted claim target");
+                plugin.getConfig().set("payments.mode", "experience");
+                plugin.getConfig().set("payments.experience-points-per-chunk", 100);
             });
             steps.click(21);
-            steps.check(() -> check(lands.claimCount(own.id())==2 && holder().viewport().offsetX()==2,"Claim targets remote cell and retains viewport"));
+            steps.check(() -> {
+                check(lands.claimCount(own.id())==2 && holder().viewport().offsetX()==2,"Claim targets remote cell and retains viewport");
+                check(experience==400, "A successful claim charges the configured experience points");
+                plugin.getConfig().set("payments.mode", "free");
+            });
             steps.click(22);
             steps.check(() -> check(lands.claimCount(own.id())==2,"Player claim limit respected"));
             steps.click(21);

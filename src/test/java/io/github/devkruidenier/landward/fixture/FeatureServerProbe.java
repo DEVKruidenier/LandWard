@@ -137,6 +137,32 @@ public final class FeatureServerProbe extends JavaPlugin {
         var land = lands.create(owner, "Probe Player", first).land(); lands.addMember(owner, member);
         var admin = lands.claimAdministration("Probe Safe", safe).land();
         var listener = new ClaimProtectionListener(plugin, lands, plugin.combatTags(), plugin.adminBypasses());
+        var newBlock = Material.getMaterial("PACKED_ICE_BRICKS");
+        if (newBlock != null) {
+            Block target = world.getBlockAt(first.x() * 16 + 4, 80, first.z() * 16 + 4);
+            var oldData = target.getBlockData();
+            try {
+                target.setType(newBlock, false);
+                for (UUID actor : List.of(owner, visitor)) {
+                    Player player = proxy(Player.class, actor, target.getLocation(), EntityType.PLAYER);
+                    var place = new BlockPlaceEvent(target, target.getState(), target.getRelative(0, -1, 0),
+                            new org.bukkit.inventory.ItemStack(newBlock), player, true, org.bukkit.inventory.EquipmentSlot.HAND);
+                    listener.onBlockPlace(place);
+                    check(place.isCancelled() == actor.equals(visitor), "New building material respects placement rights");
+                    var destroy = new BlockBreakEvent(target, player);
+                    listener.onBlockBreak(destroy);
+                    check(destroy.isCancelled() == actor.equals(visitor), "New building material respects break rights");
+                }
+            } finally { target.setBlockData(oldData, false); }
+
+            var frostbite = EntityType.valueOf("FROSTBITE");
+            check(Enemy.class.isAssignableFrom(frostbite.getEntityClass()), "Frostbite uses hostile mob classification");
+            var safeLocation = new Location(world, safe.x() * 16 + 4, 80, safe.z() * 16 + 4);
+            var spawn = new CreatureSpawnEvent(proxy(Enemy.class, UUID.randomUUID(), safeLocation, frostbite),
+                    CreatureSpawnEvent.SpawnReason.NATURAL);
+            listener.onCreatureSpawn(spawn);
+            check(spawn.isCancelled(), "Safe Zone rejects Frostbite when hostile spawns are disabled");
+        }
         var movement = io.github.devkruidenier.landward.gui.WarpTeleportService.class.getDeclaredMethod("moved", Location.class, Location.class);
         movement.setAccessible(true);
         var original = new Location(world, 10.25, 80, 12.75, 0, 0);
@@ -177,6 +203,11 @@ public final class FeatureServerProbe extends JavaPlugin {
                 var mob = proxy(Mob.class, UUID.randomUUID(), target.getLocation(), EntityType.ENDERMAN);
                 var change = new EntityChangeBlockEvent(mob, target, Material.AIR.createBlockData());
                 listener.onEntityChangeBlock(change); check(change.isCancelled() == !allowed, "Mob block changes");
+                var form = new EntityBlockFormEvent(mob, target, target.getState());
+                listener.onEntityBlockForm(form); check(form.isCancelled() == !allowed, "Mob-driven block formation");
+                var playerForm = new EntityBlockFormEvent(proxy(Player.class, owner, target.getLocation(), EntityType.PLAYER),
+                        target, target.getState());
+                listener.onEntityBlockForm(playerForm); check(!playerForm.isCancelled(), "Player block formation is not a mob change");
                 var falling = new EntityChangeBlockEvent(proxy(Entity.class, UUID.randomUUID(), target.getLocation(), EntityType.FALLING_BLOCK),
                         target, Material.SAND.createBlockData());
                 listener.onEntityChangeBlock(falling); check(falling.isCancelled(), "Non-mob block placement retains its existing protection");
@@ -272,10 +303,15 @@ public final class FeatureServerProbe extends JavaPlugin {
         return (T)Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, arguments) -> {
             return switch (method.getName()) {
                 case "getUniqueId" -> id; case "getLocation" -> location.clone(); case "getWorld" -> location.getWorld();
-                case "getType" -> entityType; case "getName" -> "Probe"; case "isOnline" -> true;
+                case "getType" -> entityType; case "getName" -> "Probe"; case "isOnline" -> false;
                 case "hashCode" -> id.hashCode(); case "equals" -> proxy == arguments[0]; case "toString" -> "FeatureProbe " + id;
-                default -> method.getReturnType() == boolean.class ? false : method.getReturnType() == int.class ? 0
-                        : method.getReturnType() == double.class ? 0D : method.getReturnType() == float.class ? 0F : null;
+                default -> switch (method.getReturnType().getName()) {
+                    case "boolean" -> false;
+                    case "int" -> 0;
+                    case "double" -> 0D;
+                    case "float" -> 0F;
+                    default -> null;
+                };
             };
         });
     }

@@ -24,6 +24,10 @@ Optional [Personal Block Protection](https://github.com/DEVKruidenier/LandWard/w
 
 Java 25 required.
 
+Minecraft 26.4 testing uses the LandWard 1.1.0.0 beta and separate server data.
+See the [compatibility test runner](tools/Test-CompatibilityServer.ps1) for
+testing with a locally obtained official server JAR.
+
 **Velocity compatibility:** LandWard runs on a supported backend server behind Velocity. Install LandWard in the backend server's `plugins/` folder.
 
 ## Languages

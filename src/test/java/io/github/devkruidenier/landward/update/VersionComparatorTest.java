@@ -7,6 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VersionComparatorTest {
     @Test
+    void comparesServerCompatibilityReleasesAndTheirBetas() {
+        assertTrue(VersionComparator.isNewer("1.1.0.0", "1.0.7.0"));
+        assertTrue(VersionComparator.isNewer("1.1.0.0", "1.1.0.0-beta1"));
+        assertFalse(VersionComparator.isNewer("1.0.7.0", "1.1.0.0-beta1"));
+    }
+
+    @Test
     void comparesTheFourthLandWardComponentAndBetaNumbers() {
         assertTrue(VersionComparator.isNewer("1.0.1.6", "1.0.1.5"));
         assertFalse(VersionComparator.isNewer("1.0.1.5", "1.0.1.6"));

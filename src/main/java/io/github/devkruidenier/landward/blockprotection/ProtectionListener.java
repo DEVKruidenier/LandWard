@@ -38,8 +38,10 @@ public final class ProtectionListener implements Listener {
   private boolean mechanical(Block b) {
     if (!service.enabledIn(b.getWorld())) return false;
     if (service.mechanical(ProtectionBlocks.key(b))) return true;
-    return plugin.scheduler().ownsBlock(b)
-        && ProtectionBlocks.supported(b.getType())
+    if (!plugin.scheduler().ownsBlock(b)) return false;
+    var playlistChest = playlistChest(b);
+    if (playlistChest != null && service.mechanical(playlistChest)) return true;
+    return ProtectionBlocks.supported(b.getType())
         && ProtectionBlocks.part(b).unit().stream().anyMatch(service::mechanical);
   }
 
@@ -60,8 +62,26 @@ public final class ProtectionListener implements Listener {
   private boolean denied(Player p, Block b) {
     if (!service.enabledIn(b.getWorld())) return false;
     if (service.denied(p, ProtectionBlocks.key(b))) return true;
+    var playlistChest = playlistChest(b);
+    if (playlistChest != null && service.denied(p, playlistChest)) return true;
     return ProtectionBlocks.supported(b.getType())
         && ProtectionBlocks.part(b).unit().stream().anyMatch(k -> service.denied(p, k));
+  }
+
+  /** Playlist storage is in the same chunk as the jukebox and shares its access boundary. */
+  private static BlockKey playlistChest(Block jukebox) {
+    if (jukebox.getType() != Material.JUKEBOX || jukebox.getY() + 1 >= jukebox.getWorld().getMaxHeight()) return null;
+    Tag<Material> containers = playlistContainers();
+    if (containers == null) return null;
+    Block above = jukebox.getRelative(BlockFace.UP);
+    return containers.isTagged(above.getType())
+            && above.getBlockData() instanceof org.bukkit.block.data.type.Chest chest
+            && chest.getType() == org.bukkit.block.data.type.Chest.Type.SINGLE
+        ? ProtectionBlocks.key(above) : null;
+  }
+
+  private static Tag<Material> playlistContainers() {
+    return Bukkit.getTag(Tag.REGISTRY_BLOCKS, NamespacedKey.minecraft("jukebox_containers"), Material.class);
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -579,7 +599,18 @@ public final class ProtectionListener implements Listener {
       if (d.getRightSide() instanceof BlockState b) result.add(ProtectionBlocks.key(b.getBlock()));
       return result;
     }
-    if (holder instanceof BlockState b) return List.of(ProtectionBlocks.key(b.getBlock()));
+    if (holder instanceof BlockState b) {
+      Block block = b.getBlock();
+      var key = ProtectionBlocks.key(block);
+      if (b.getType() != Material.JUKEBOX) return List.of(key);
+      if (!plugin.scheduler().ownsBlock(block)) {
+        // A remote inventory event cannot inspect the chest across a Folia region boundary.
+        return playlistContainers() == null ? List.of(key)
+            : List.of(key, new BlockKey(key.world(), key.x(), key.y() + 1, key.z()));
+      }
+      var linkedChest = playlistChest(block);
+      return linkedChest == null ? List.of(key) : List.of(key, linkedChest);
+    }
     return List.of();
   }
 

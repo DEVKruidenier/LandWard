@@ -77,6 +77,7 @@ final class WarpSafety {
         return new Part(clear, supported, floor);
     }
     private static boolean dangerous(Material type) {
+        if (type.name().equals("BRITTLE_ICE") || type.name().equals("ICICLE")) return true;
         return switch (type) { case FIRE, SOUL_FIRE, LAVA, MAGMA_BLOCK, CAMPFIRE, SOUL_CAMPFIRE, CACTUS,
                 SWEET_BERRY_BUSH, POWDER_SNOW, WITHER_ROSE -> true; default -> false; };
     }
