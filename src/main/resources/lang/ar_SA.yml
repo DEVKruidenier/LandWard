@@ -45,6 +45,7 @@ land:
   rename-unchanged: "تم تسمية منطقتك بالفعل باسم {name}."
   rename-not-enough-xp: "أنت بحاجة إلى مستوى (مستويات) {cost} XP لإعادة تسمية منطقتك."
 claim:
+  spawn-move-away: "ابتعد عن نقطة الظهور واختر قطعة تقع بالكامل خارج المنطقة المحمية."
   claimed: "Chunk محمي لـ {name}. أنت الآن تمتلك {count} chunk(s)."
   no-land: "قم بإنشاء منطقة أولاً باستخدام /claim create <name>."
   already-yours: "ينتمي chunk هذا بالفعل إلى منطقتك {name}."

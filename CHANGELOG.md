@@ -2,6 +2,10 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.1.0.0-beta2] - 2026-12-10
+
+- Explain how to choose a chunk outside vanilla spawn protection when a player claim is denied.
+
 ## [1.1.0.0-beta1] - 2026-12-09
 
 - Prepare Minecraft 26.4 compatibility while retaining the 26.2 API baseline and Java 25.

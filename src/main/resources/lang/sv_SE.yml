@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Ditt territorium heter redan {name}."
   rename-not-enough-xp: "Du behöver {cost} XP nivå(er) för att byta namn på ditt territorium."
 claim:
+  spawn-move-away: "Gå längre bort från spawn och välj en chunk helt utanför det skyddade området."
   claimed: "Chunk skyddad för {name}. Du äger nu {count} chunk(s)."
   no-land: "Skapa ett territorium först med /claim create <name>."
   already-yours: "Denna chunk tillhör redan ditt territorium {name}."

@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Területének neve már {name}."
   rename-not-enough-xp: "A terület átnevezéséhez a {cost} XP szint(ek)re van szükség."
 claim:
+  spawn-move-away: "Menj távolabb a spawntól, és válassz olyan chunkot, amely teljesen a védett területen kívül esik."
   claimed: "Chunk védett a {name} számára. Mostantól Ön a {count} chunk(ok) tulajdonosa."
   no-land: "Először hozzon létre egy területet a /claim create <name> segítségével."
   already-yours: "Ez a chunk már az Ön {name} területéhez tartozik."

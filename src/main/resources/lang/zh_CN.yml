@@ -45,6 +45,7 @@ land:
   rename-unchanged: "你的领地已经叫作 {name}。"
   rename-not-enough-xp: "重命名领地需要 {cost} 个 XP 等级。"
 claim:
+  spawn-move-away: "请离出生点远一些，选择一个完全位于保护区之外的区块。"
   claimed: "已为 {name} 认领区块。你现在拥有 {count} 个区块。"
   no-land: "请先使用 /claim create <名称> 创建领地。"
   already-yours: "此区块已经属于你的领地 {name}。"

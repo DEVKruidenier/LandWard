@@ -3,6 +3,7 @@ package io.github.devkruidenier.landward.gui;
 import io.github.devkruidenier.landward.LandWardPlugin;
 import io.github.devkruidenier.landward.claim.LandManager;
 import io.github.devkruidenier.landward.command.LandCommand;
+import io.github.devkruidenier.landward.integration.VanillaSpawnProtectionIntegration;
 import io.github.devkruidenier.landward.model.ChunkPosition;
 import io.github.devkruidenier.landward.storage.sqlite.SqliteLandStorage;
 import org.bukkit.*;
@@ -22,6 +23,7 @@ public final class ChunkMapServerProbe {
     private final UUID owner = UUID.randomUUID();
     private final AtomicReference<Location> teleportTarget = new AtomicReference<>();
     private boolean allowTeleport;
+    private String lastMessage;
     private int experience = 500;
     private Location location;
     private Player player;
@@ -35,6 +37,7 @@ public final class ChunkMapServerProbe {
             case "getLocation" -> location.clone(); case "getLocale" -> "en_us";
             case "hasPermission", "isOp" -> permission[0];
             case "isOnline" -> true;
+            case "sendMessage" -> { if (args[0] instanceof String message) lastMessage = message; yield null; }
             case "getTotalExperience" -> experience;
             case "giveExp" -> { experience += (int) args[0]; yield null; }
             case "openInventory" -> { GuiLayout.forget(top); top = (Inventory)args[0]; yield view(top, bottom); }
@@ -66,7 +69,8 @@ public final class ChunkMapServerProbe {
             var first = new ChunkPosition(location.getWorld().getUID(),0,0);
             var own = lands.create(owner,"Map Probe",first).land();
             var gui = new LandMapGui(plugin, lands);
-            var listener = new LandMapListener(plugin, new LandCommand(plugin, lands), lands);
+            var command = new LandCommand(plugin, lands);
+            var listener = new LandMapListener(plugin, command, lands);
             gui.open(player);
             check(top.getItem(45).getType() == Material.ARROW && top.getItem(53).getType() == Material.BARRIER,"Footer edges");
             check(GuiLayout.action(top,49) == -1,"Offset information is not a button");
@@ -192,6 +196,38 @@ public final class ChunkMapServerProbe {
                         && target.getBlockX() >> 4 == neighborChunk.x()
                         && target.getBlockZ() >> 4 == neighborChunk.z(), "Teleport goes to the selected Safe Zone");
             });
+            if (Bukkit.getSpawnRadius() > 0) {
+                var testWorld = location.getWorld();
+                var spawn = testWorld.getSpawnLocation();
+                int radius = Bukkit.getSpawnRadius();
+                var protectedChunk = new ChunkPosition(testWorld.getUID(), (spawn.getBlockX() - radius) >> 4,
+                        (spawn.getBlockZ() - radius) >> 4);
+                var adminListener = new ClaimAdminListener(plugin, lands, null);
+                steps.check(() -> {
+                    if (lands.landAt(protectedChunk).isPresent()) {
+                        throw new AssertionError("The spawn test requires a free corner chunk");
+                    }
+                    plugin.getConfig().set("integrations.vanilla-spawn-protection.enabled", true);
+                    location = new Location(testWorld, protectedChunk.minBlockX() + 8, 80, protectedChunk.minBlockZ() + 8);
+                    check(new VanillaSpawnProtectionIntegration().blocksClaim(protectedChunk), "Test chunk overlaps protected spawn");
+                    permission[0] = false;
+                    try {
+                        command.createFromMenu(player, "Protected Spawn");
+                        check(lastMessage.contains("Move farther from spawn"), "Creation explains how to leave spawn protection");
+                        lastMessage = null;
+                        command.claimFromMenu(player, protectedChunk);
+                        check(lastMessage != null && lastMessage.contains("Move farther from spawn"),
+                                "Expansion explains how to leave spawn protection");
+                    } catch (Exception error) { throw new java.util.concurrent.CompletionException(error); }
+                    check(lands.landAt(protectedChunk).isEmpty(), "A player claim cannot overlap spawn protection");
+                    permission[0] = true;
+                    new ClaimAdminGui(plugin, lands).openSafeZones(player);
+                    click(adminListener::onClick, bottom, 49);
+                });
+                steps.tick();
+                steps.check(() -> check(lands.landAt(protectedChunk).filter(lands::isAdministrative).isPresent(),
+                        "A permitted administrator can create a Safe Zone inside spawn protection"));
+            }
             return steps.result.thenApply(ignored -> checks).whenComplete((result, error) -> cleanup(storage, plugin, previous));
         } catch (Throwable error) {
             cleanup(storage, plugin, previous);

@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Ваша територія вже має назву {name}."
   rename-not-enough-xp: "Вам потрібен рівень(и) {cost} XP, щоб перейменувати свою територію."
 claim:
+  spawn-move-away: "Відійди далі від точки появи та вибери чанк, який повністю розташований поза захищеною зоною."
   claimed: "Chunk захищено для {name}. Тепер ви володієте {count} chunk(s)."
   no-land: "спочатку створіть територію за допомогою /claim create <name>."
   already-yours: "цей chunk вже належить вашій території {name}."

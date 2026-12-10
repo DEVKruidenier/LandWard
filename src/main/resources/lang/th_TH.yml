@@ -45,6 +45,7 @@ land:
   rename-unchanged: "อาณาเขตของคุณชื่อ {name} แล้ว"
   rename-not-enough-xp: "คุณต้องมีระดับ {cost} XP เพื่อเปลี่ยนชื่ออาณาเขตของคุณ"
 claim:
+  spawn-move-away: "เดินให้ไกลจากจุดเกิดอีกหน่อย แล้วเลือก chunk ที่อยู่นอกพื้นที่คุ้มครองทั้งหมด"
   claimed: "Chunk ได้รับการป้องกันสำหรับ {name} ตอนนี้คุณเป็นเจ้าของ {count} chunk แล้ว"
   no-land: "สร้างอาณาเขตก่อนด้วย /claim create <name>"
   already-yours: "chunk นี้เป็นของอาณาเขตของคุณแล้ว {name}"

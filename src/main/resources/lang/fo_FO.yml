@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Títt øki er longu nevnt {name}."
   rename-not-enough-xp: "Tú hevur brúk fyri {cost} XP stigum fyri at umdoypa títt øki."
 claim:
+  spawn-move-away: "Far longri burtur frá spawn og vel ein chunk, sum er heilt uttan fyri vardu økið."
   claimed: "Chunk vart fyri {name}. Du eigur nu {count} chunk(s)."
   no-land: "Stovna eitt øki fyrst við /claim create <name>."
   already-yours: "Hesin chunk hoyrir longu til títt øki {name}."

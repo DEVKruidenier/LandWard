@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Ang iyong teritoryo ay pinangalanang {name}."
   rename-not-enough-xp: "Kailangan mo ng (mga) antas ng {cost} XP para palitan ang pangalan ng iyong teritoryo."
 claim:
+  spawn-move-away: "Lumayo pa sa spawn at pumili ng chunk na ganap na nasa labas ng protektadong lugar."
   claimed: "Chunk protektado para sa {name}. Pagmamay-ari mo na ngayon ang (mga) {count} chunk."
   no-land: "Gumawa muna ng teritoryo gamit ang /claim create <name>."
   already-yours: "Ang chunk na ito ay nabibilang na sa iyong teritoryo {name}."
