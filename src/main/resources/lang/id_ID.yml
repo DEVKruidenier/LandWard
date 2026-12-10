@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Wilayah Anda sudah bernama {name}."
   rename-not-enough-xp: "Anda memerlukan level {cost} XP untuk mengganti nama wilayah Anda."
 claim:
+  spawn-move-away: "Menjauhlah dari titik spawn dan pilih chunk yang seluruhnya berada di luar area terlindungi."
   claimed: "Chunk dilindungi untuk {name}. Anda sekarang memiliki {count} chunk(s)."
   no-land: "Buat wilayah terlebih dahulu dengan /claim create <name>."
   already-yours: "chunk ini sudah menjadi milik wilayah Anda {name}."

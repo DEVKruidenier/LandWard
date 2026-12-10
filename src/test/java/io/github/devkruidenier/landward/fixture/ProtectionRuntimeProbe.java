@@ -92,6 +92,24 @@ public final class ProtectionRuntimeProbe {
               e.isCancelled() == !p.getUniqueId().equals(member),
               "Private interaction role " + p.getUniqueId());
         }
+        var playlistContainers = Bukkit.getTag(Tag.REGISTRY_BLOCKS, NamespacedKey.minecraft("jukebox_containers"), Material.class);
+        if (playlistContainers != null && playlistContainers.isTagged(Material.CHEST)) {
+          var jukebox = chest.getRelative(BlockFace.DOWN);
+          jukebox.setType(Material.JUKEBOX, false);
+          for (Player viewer : List.of(lockOwner, landOwner, visitor)) {
+            var interaction = new PlayerInteractEvent(viewer, Action.RIGHT_CLICK_BLOCK, null, jukebox, BlockFace.UP);
+            listener.interact(interaction);
+            check(interaction.isCancelled() == !viewer.getUniqueId().equals(member),
+                "Playlist access follows the chest's personal protection");
+          }
+          if (jukebox.getState() instanceof InventoryHolder holder) {
+            var extraction = new InventoryMoveItemEvent(holder.getInventory(), new ItemStack(Material.MUSIC_DISC_13),
+                Bukkit.createInventory(null, 9), true);
+            listener.move(extraction);
+            check(extraction.isCancelled(), "Playlist storage keeps its automation boundary");
+          }
+          jukebox.setType(Material.AIR, false);
+        }
         var deniedByOther =
             new PlayerInteractEvent(lockOwner, Action.RIGHT_CLICK_BLOCK, null, chest, BlockFace.UP);
         deniedByOther.setCancelled(true);

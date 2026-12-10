@@ -45,6 +45,7 @@ land:
   rename-unchanged: "teritoriul dvs. este deja numit {name}."
   rename-not-enough-xp: "aveți nevoie de nivel(e) {cost} XP pentru a vă redenumi teritoriul."
 claim:
+  spawn-move-away: "Îndepărtează-te de punctul de spawn și alege un chunk aflat complet în afara zonei protejate."
   claimed: "Chunk protejat pentru {name}. Acum dețineți {count} chunk(e)."
   no-land: "creați mai întâi un teritoriu cu /claim create <name>."
   already-yours: "Acest chunk aparține deja teritoriului dvs. {name}."

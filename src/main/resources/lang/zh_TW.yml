@@ -45,6 +45,7 @@ land:
   rename-unchanged: "你的領地已經命名為{name}。"
   rename-not-enough-xp: "您需要 {cost} XP 等級才能重新命名您的領地。"
 claim:
+  spawn-move-away: "請離出生點遠一點，選擇一個完全位於保護區外的區塊。"
   claimed: "Chunk 為 {name} 提供保護。您現在擁有 {count} chunk。"
   no-land: "先用/claim create <name>建立領地。"
   already-yours: "這個chunk已經屬於你的領地{name}了。"

@@ -45,6 +45,7 @@ land:
   rename-unchanged: "आपके क्षेत्र का नाम पहले से ही {name} है।"
   rename-not-enough-xp: "आपको अपने क्षेत्र का नाम बदलने के लिए {cost} XP स्तर की आवश्यकता है।"
 claim:
+  spawn-move-away: "स्पॉन से और दूर जाएँ और ऐसा चंक चुनें जो पूरी तरह सुरक्षित क्षेत्र से बाहर हो।"
   claimed: "{name} के लिए Chunk संरक्षित। अब आप {count} chunk(s) के मालिक हैं।"
   no-land: "/claim create <name> के साथ पहले एक क्षेत्र बनाएं।"
   already-yours: "यह chunk पहले से ही आपके क्षेत्र {name} से संबंधित है।"

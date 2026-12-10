@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Lãnh thổ của bạn đã được đặt tên là {name}."
   rename-not-enough-xp: "Bạn cần (các) cấp độ {cost} XP để đổi tên lãnh thổ của mình."
 claim:
+  spawn-move-away: "Hãy đi xa điểm xuất hiện hơn và chọn một chunk nằm hoàn toàn ngoài khu vực được bảo vệ."
   claimed: "Chunk được bảo vệ cho {name}. Bây giờ bạn sở hữu (các) {count} chunk."
   no-land: "Tạo lãnh thổ trước với /claim create <name>."
   already-yours: "chunk này đã thuộc về lãnh thổ {name} của bạn."

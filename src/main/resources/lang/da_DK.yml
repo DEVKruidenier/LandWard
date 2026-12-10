@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Dit område hedder allerede {name}."
   rename-not-enough-xp: "Du skal bruge {cost} XP niveau(er) for at omdøbe dit territorium."
 claim:
+  spawn-move-away: "Gå længere væk fra spawn, og vælg en chunk helt uden for det beskyttede område."
   claimed: "Chunk beskyttet til {name}. Du ejer nu {count} chunk(er)."
   no-land: "Opret først et område med /claim create <name>."
   already-yours: "Denne chunk tilhører allerede dit område {name}."

@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Vaše území se již jmenuje {name}."
   rename-not-enough-xp: "K přejmenování území potřebujete úrovně {cost} XP."
 claim:
+  spawn-move-away: "Vzdal se od spawnu a vyber chunk zcela mimo chráněnou oblast."
   claimed: "Chunk chráněno pro {name}. Nyní vlastníte {count} chunk(y)."
   no-land: "Nejprve vytvořte území pomocí /claim create <name>."
   already-yours: "Tento chunk již patří do vašeho území {name}."

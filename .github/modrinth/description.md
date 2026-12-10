@@ -55,6 +55,8 @@ See the [Block Protection guide](https://github.com/DEVKruidenier/LandWard/wiki/
 
 Java 25 required.
 
+**Minecraft 26.4:** LandWard 1.1.0.0 was tested on Paper alpha build 58, Purpur build 2663, and Spigot and CraftBukkit built with BuildTools #4671. See the [installation guide](https://github.com/DEVKruidenier/LandWard/wiki/Installation#minecraft-264) for the compatibility details.
+
 **Velocity compatibility:** LandWard runs on a supported backend server behind Velocity. Install LandWard in the backend server's `plugins/` folder.
 
 ## Languages

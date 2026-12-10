@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Dein Land heißt bereits {name}."
   rename-not-enough-xp: "Du benötigst {cost} XP-Level, um dein Land umzubenennen."
 claim:
+  spawn-move-away: "Geh weiter vom Spawn weg und wähle einen Chunk, der vollständig außerhalb des Schutzbereichs liegt."
   claimed: "Chunk für {name} beansprucht. Du besitzt jetzt {count} Chunk(s)."
   no-land: "Erstelle zuerst ein Land mit /claim create <name>."
   already-yours: "Dieser Chunk gehört bereits zu deinem Land {name}."

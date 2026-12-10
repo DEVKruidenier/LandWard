@@ -2,6 +2,15 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.1.0.0] - 2026-12-10
+
+- Explain how to choose a chunk outside vanilla spawn protection when a player claim is denied.
+
+- Support tested Minecraft 26.4 server builds while retaining the 26.2 API baseline and Java 25.
+- Apply mob block-change settings to mob-driven block formation, including freezing where the server exposes the event.
+- Apply a playlist chest's personal protection to the jukebox that uses it.
+- Reject brittle ice and icicles when checking land-warp destinations.
+
 ## [1.0.7.0] - 2026-12-02
 
 - Create and manage multiple independent admin claims with per-zone settings, members and persistent map colors.

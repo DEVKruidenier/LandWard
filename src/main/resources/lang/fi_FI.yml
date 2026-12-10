@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Alueesi on jo nimeltään {name}."
   rename-not-enough-xp: "Tarvitset {cost} XP -tasoja alueesi uudelleennimeämiseen."
 claim:
+  spawn-move-away: "Siirry kauemmas aloituspisteestä ja valitse lohko, joka on kokonaan suoja-alueen ulkopuolella."
   claimed: "Chunk suojattu {name}:lle. Omistat nyt {count} chunk(t)."
   no-land: "Luo ensin alue /claim create <name>:lla."
   already-yours: "Tämä chunk kuuluu jo alueellesi {name}."

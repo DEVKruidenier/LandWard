@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Arazinizin adı zaten {name}."
   rename-not-enough-xp: "Arazinizi yeniden adlandırmak için {cost} XP seviyesine ihtiyacınız var."
 claim:
+  spawn-move-away: "Doğma noktasından uzaklaş ve tamamen koruma alanının dışında kalan bir chunk seç."
   claimed: "Chunk {name} için claimlendi. Artık {count} chunk sahibi oldunuz."
   no-land: "Önce /claim create <ad> ile bir arazi oluşturun."
   already-yours: "Bu chunk zaten {name} arazinize ait."

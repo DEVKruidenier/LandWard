@@ -45,6 +45,7 @@ land:
   rename-unchanged: "土地の名前はすでに {name} です。"
   rename-not-enough-xp: "土地名を変更するには XP レベルが {cost} 必要です。"
 claim:
+  spawn-move-away: "スポーン地点から離れ、保護範囲の完全に外側にあるチャンクを選んでください。"
   claimed: "{name} のためにチャンクを保護しました。現在 {count} チャンクを所有しています。"
   no-land: "まず /claim create <名前> で土地を作成してください。"
   already-yours: "このチャンクはすでにあなたの土地 {name} に属しています。"

@@ -45,6 +45,7 @@ land:
   rename-unchanged: "Landsvæði þitt er þegar nefnt {name}."
   rename-not-enough-xp: "Þú þarft {cost} XP stig til að endurnefna landsvæðið þitt."
 claim:
+  spawn-move-away: "Farðu lengra frá upphafsstaðnum og veldu chunk sem er alveg utan verndarsvæðisins."
   claimed: "Chunk varið fyrir {name}. Þú átt nú {count} chunk(s)."
   no-land: "Búðu til svæði fyrst með /claim create <name>."
   already-yours: "Þessi chunk tilheyrir nú þegar yfirráðasvæði þínu {name}."

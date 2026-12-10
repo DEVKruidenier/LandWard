@@ -24,6 +24,10 @@ Optional [Personal Block Protection](https://github.com/DEVKruidenier/LandWard/w
 
 Java 25 required.
 
+LandWard 1.1.0.0 supports tested Minecraft 26.4 builds. See the [installation
+guide](https://github.com/DEVKruidenier/LandWard/wiki/Installation#minecraft-264)
+for exact builds and their release status.
+
 **Velocity compatibility:** LandWard runs on a supported backend server behind Velocity. Install LandWard in the backend server's `plugins/` folder.
 
 ## Languages

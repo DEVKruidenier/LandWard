@@ -173,7 +173,7 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
         }
         if (plugin.getConfig().getBoolean("integrations.vanilla-spawn-protection.enabled", true)
                 && vanillaSpawnProtection.blocksClaim(position(player))) {
-            player.sendMessage(message(player, "claim.spawn-protected"));
+            tellSpawnProtected(player);
             return true;
         }
         if (worldGuard.blocksClaim(player.getWorld(), position(player))) {
@@ -222,7 +222,7 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
 
         if (plugin.getConfig().getBoolean("integrations.vanilla-spawn-protection.enabled", true)
                 && vanillaSpawnProtection.blocksClaim(position)) {
-            player.sendMessage(message(player, "claim.spawn-protected"));
+            tellSpawnProtected(player);
             return true;
         }
         if (worldGuard.blocksClaim(player.getWorld(), position)) {
@@ -512,6 +512,13 @@ public final class LandCommand implements CommandExecutor, TabCompleter {
 
     private String message(CommandSender sender, String key) {
         return decorate(sender, key, plugin.localeService().message(plugin.localeService().localeFor(sender), key));
+    }
+
+    private void tellSpawnProtected(Player player) {
+        String locale = plugin.localeService().localeFor(player);
+        String reason = plugin.localeService().message(locale, "claim.spawn-protected");
+        String guidance = plugin.localeService().message(locale, "claim.spawn-move-away");
+        player.sendMessage(decorate(player, "claim.spawn-protected", reason + " " + guidance));
     }
 
     private String message(CommandSender sender, String key, Map<String, ?> placeholders) {

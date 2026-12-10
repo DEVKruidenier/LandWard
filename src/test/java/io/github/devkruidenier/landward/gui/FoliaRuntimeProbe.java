@@ -80,11 +80,23 @@ public final class FoliaRuntimeProbe {
                         "A missing chunk fails inspection without generation or an unsafe-collision result", assertions);
                 return null;
             });
-        }).thenCompose(ignored -> verifyWorldProtection(plugin, manager, world, assertions))
+        }).thenCompose(ignored -> verifyBrittleIceLanding(scheduler, world, warp, assertions))
+                .thenCompose(ignored -> verifyWorldProtection(plugin, manager, world, assertions))
                 .thenCompose(ignored -> verifyNonFoliaLoadFailure(plugin, assertions)).thenApply(ignored -> {
             plugin.getLogger().info("REGION-PROBE-THREADS "+threads);
             return assertions.get();
         }).whenComplete((value,error)->{try{storage.close();}catch(Exception ignored){}});
+    }
+
+    private static CompletableFuture<Void> verifyBrittleIceLanding(io.github.devkruidenier.landward.platform.PlatformScheduler scheduler,
+                                                                   World world, LandWarp warp, AtomicInteger assertions) {
+        Material brittleIce = Material.getMaterial("BRITTLE_ICE");
+        if (brittleIce == null) return CompletableFuture.completedFuture(null);
+        return scheduler.atChunk(world, 257, 0, () -> {
+            world.getBlockAt(257 * 16, 100, 8).setType(brittleIce, false);
+            return true;
+        }).thenCompose(ignored -> WarpSafety.landingHeight(scheduler, world, warp)).thenAccept(landing ->
+                check(landing.isEmpty(), "Brittle ice is unsafe next to a chunk-edge landing", assertions));
     }
 
     private static CompletableFuture<Void> verifyWorldProtection(LandWardPlugin plugin, LandManager manager, World world,
