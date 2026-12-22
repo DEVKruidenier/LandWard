@@ -226,9 +226,19 @@ public final class ClaimProtectionListener implements Listener {
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
     public void onEntityChangeBlock(EntityChangeBlockEvent event) {
-        boolean denied = event.getEntity() instanceof org.bukkit.entity.Mob
-                ? deniedEnvironment(event.getBlock().getLocation(), io.github.devkruidenier.landward.model.EnvironmentSettings.Rule.MOB_BLOCK_CHANGES)
-                : landAt(event.getBlock().getLocation()).isPresent(); // Preserve existing non-mob placement protection.
+        boolean denied;
+        if (event.getEntity() instanceof org.bukkit.entity.Mob) {
+            denied = deniedEnvironment(event.getBlock().getLocation(), io.github.devkruidenier.landward.model.EnvironmentSettings.Rule.MOB_BLOCK_CHANGES);
+        } else if (event.getEntity() instanceof Player player) {
+            Optional<Land> land = landAt(event.getBlock().getLocation());
+            if (land.isPresent() && !allowed(player, land.get(), MemberPermissions.Permission.BUILD)) {
+                deny(player, land.get(), event::setCancelled);
+                return;
+            }
+            denied = false;
+        } else {
+            denied = landAt(event.getBlock().getLocation()).isPresent();
+        }
         if (denied) {
             event.setCancelled(true);
         }
@@ -239,6 +249,11 @@ public final class ClaimProtectionListener implements Listener {
         if (event.getEntity() instanceof org.bukkit.entity.Mob
                 && deniedEnvironment(event.getBlock().getLocation(), io.github.devkruidenier.landward.model.EnvironmentSettings.Rule.MOB_BLOCK_CHANGES)) {
             event.setCancelled(true);
+        } else if (event.getEntity() instanceof Player player) {
+            Optional<Land> land = landAt(event.getBlock().getLocation());
+            if (land.isPresent() && !allowed(player, land.get(), MemberPermissions.Permission.BUILD)) {
+                deny(player, land.get(), event::setCancelled);
+            }
         }
     }
 
