@@ -50,12 +50,16 @@ and updates. See [FAQ & Troubleshooting](https://github.com/DEVKruidenier/LandWa
 Completed features, fixes and behaviour changes are listed in the
 [Changelog](CHANGELOG.md).
 
-## Anonymous metrics
+## Metrics collection
 
 LandWard includes bStats for anonymous, aggregated usage statistics such as server
 counts, software versions, and country-level adoption. It never collects player
 names, chat, world names or coordinates, server addresses, or exact locations. Metrics can be
-disabled in LandWard's configuration or in the server-wide bStats configuration.
+disabled for LandWard by setting `metrics.enabled: false` in
+`plugins/LandWard/config.yml`. Set `enabled: false` in
+`plugins/bStats/config.yml` to disable bStats for all plugins.
+
+[![bStats](https://bstats.org/signatures/bukkit/LandWard.svg)](https://bstats.org)
 
 **Since 1.0.4.0:** custom charts add storage type, configured default language,
 payment mode, integration availability and grouped counts of player lands,
