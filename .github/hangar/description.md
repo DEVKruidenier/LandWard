@@ -75,6 +75,12 @@ See [Languages and locale codes](https://github.com/DEVKruidenier/LandWard/wiki/
 - Want your server listed here? Join **play.martialcraft.nl** and use
   `/mail send Kruidenier <yourServerIP>`.
 
+## Metrics collection
+
+LandWard collects anonymous, aggregated usage statistics through [bStats](https://bstats.org). To disable metrics for LandWard, set `metrics.enabled: false` in `plugins/LandWard/config.yml`. To disable bStats for all plugins, set `enabled: false` in `plugins/bStats/config.yml`.
+
+[![bStats](https://bstats.org/signatures/bukkit/LandWard.svg)](https://bstats.org)
+
 ## See it in action
 
 ### Land claims and player settings
