@@ -79,7 +79,7 @@ See [Languages and locale codes](https://github.com/DEVKruidenier/LandWard/wiki/
 
 LandWard collects anonymous, aggregated usage statistics through [bStats](https://bstats.org). To disable metrics for LandWard, set `metrics.enabled: false` in `plugins/LandWard/config.yml`. To disable bStats for all plugins, set `enabled: false` in `plugins/bStats/config.yml`.
 
-[![bStats](https://bstats.org/signatures/bukkit/LandWard.svg)](https://bstats.org)
+[![bStats](https://bstats.org/signatures/bukkit/LandWard.svg)](https://bstats.org/plugin/bukkit/LandWard/35128)
 
 ## See it in action
 
