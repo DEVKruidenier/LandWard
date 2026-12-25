@@ -59,7 +59,7 @@ disabled for LandWard by setting `metrics.enabled: false` in
 `plugins/LandWard/config.yml`. Set `enabled: false` in
 `plugins/bStats/config.yml` to disable bStats for all plugins.
 
-[![bStats](https://bstats.org/signatures/bukkit/LandWard.svg)](https://bstats.org)
+[![bStats](https://bstats.org/signatures/bukkit/LandWard.svg)](https://bstats.org/plugin/bukkit/LandWard/35128)
 
 **Since 1.0.4.0:** custom charts add storage type, configured default language,
 payment mode, integration availability and grouped counts of player lands,
