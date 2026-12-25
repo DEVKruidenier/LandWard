@@ -2,6 +2,10 @@
 
 All notable changes to LandWard will be documented here.
 
+## [1.1.0.1] - 2026-12-25
+
+- Fix hoeing in claims for owners and members with build permission. Thanks to @SupertigerDev for the original fix.
+
 ## [1.1.0.0] - 2026-12-10
 
 - Explain how to choose a chunk outside vanilla spawn protection when a player claim is denied.
