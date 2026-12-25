@@ -137,6 +137,36 @@ public final class FeatureServerProbe extends JavaPlugin {
         var land = lands.create(owner, "Probe Player", first).land(); lands.addMember(owner, member);
         var admin = lands.claimAdministration("Probe Safe", safe).land();
         var listener = new ClaimProtectionListener(plugin, lands, plugin.combatTags(), plugin.adminBypasses());
+        var soil = world.getBlockAt(first.x() * 16 + 4, 80, first.z() * 16 + 4);
+        var previousSoil = soil.getBlockData();
+        try {
+            lands.updateMemberPermission(owner, member, MemberPermissions.Permission.BUILD, true);
+            for (var source : List.of(Material.GRASS_BLOCK, Material.DIRT, Material.COARSE_DIRT, Material.ROOTED_DIRT)) {
+                soil.setType(source, false);
+                Material result = source == Material.COARSE_DIRT || source == Material.ROOTED_DIRT
+                        ? Material.DIRT : Material.FARMLAND;
+                for (UUID actor : List.of(owner, member, visitor)) {
+                    var player = proxy(Player.class, actor, soil.getLocation(), EntityType.PLAYER);
+                    var till = new EntityChangeBlockEvent(player, soil, result.createBlockData());
+                    listener.onEntityChangeBlock(till);
+                    check(till.isCancelled() == actor.equals(visitor), "Hoeing checks claim build rights");
+                }
+            }
+            lands.updateMemberPermission(owner, member, MemberPermissions.Permission.BUILD, false);
+            soil.setType(Material.DIRT, false);
+            var builder = proxy(Player.class, member, soil.getLocation(), EntityType.PLAYER);
+            var denied = new EntityChangeBlockEvent(builder, soil, Material.FARMLAND.createBlockData());
+            listener.onEntityChangeBlock(denied);
+            check(denied.isCancelled(), "Revoking build rights prevents hoeing");
+            soil.setType(Material.FARMLAND, false);
+            var trampling = new EntityChangeBlockEvent(
+                    proxy(Player.class, owner, soil.getLocation(), EntityType.PLAYER),
+                    soil, Material.DIRT.createBlockData());
+            listener.onEntityChangeBlock(trampling);
+            check(trampling.isCancelled(), "Hoeing support preserves farmland trampling protection");
+        } finally {
+            soil.setBlockData(previousSoil, false);
+        }
         var newBlock = Material.getMaterial("PACKED_ICE_BRICKS");
         if (newBlock != null) {
             Block target = world.getBlockAt(first.x() * 16 + 4, 80, first.z() * 16 + 4);
