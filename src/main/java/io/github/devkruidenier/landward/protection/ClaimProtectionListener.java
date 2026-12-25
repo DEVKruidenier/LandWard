@@ -11,6 +11,7 @@ import io.github.devkruidenier.landward.model.LandType;
 import io.github.devkruidenier.landward.model.MemberPermissions;
 import io.github.devkruidenier.landward.model.LandProtectionSettings;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -226,9 +227,18 @@ public final class ClaimProtectionListener implements Listener {
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
     public void onEntityChangeBlock(EntityChangeBlockEvent event) {
+        Block block = event.getBlock();
+        Material result = event.getTo();
+        // A hoe can also turn coarse or rooted dirt into ordinary dirt.
+        boolean tilling = result == Material.FARMLAND || (result == Material.DIRT
+                && (block.getType() == Material.COARSE_DIRT || block.getType() == Material.ROOTED_DIRT));
+        if (tilling && event.getEntity() instanceof Player player) {
+            denyIfNeeded(player, block.getLocation(), MemberPermissions.Permission.BUILD, event::setCancelled);
+            return;
+        }
         boolean denied = event.getEntity() instanceof org.bukkit.entity.Mob
-                ? deniedEnvironment(event.getBlock().getLocation(), io.github.devkruidenier.landward.model.EnvironmentSettings.Rule.MOB_BLOCK_CHANGES)
-                : landAt(event.getBlock().getLocation()).isPresent(); // Preserve existing non-mob placement protection.
+                ? deniedEnvironment(block.getLocation(), io.github.devkruidenier.landward.model.EnvironmentSettings.Rule.MOB_BLOCK_CHANGES)
+                : landAt(block.getLocation()).isPresent();
         if (denied) {
             event.setCancelled(true);
         }
